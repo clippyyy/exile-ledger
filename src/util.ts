@@ -1,4 +1,4 @@
-export const VERSION = "0.3.0";
+export const VERSION = "0.3.1";
 const USER_AGENT = `exile-ledger/${VERSION} (personal PoE2 price ledger)`;
 const MAX_BODY = 20 * 1024 * 1024;
 

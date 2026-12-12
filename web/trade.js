@@ -1,21 +1,25 @@
 // Builds a search link for the official trade site. Nothing is sent by the
 // app itself: the search only runs when you open the link in your browser.
 
-export function tradeUrl(item, league, picked, tolerance, atLeast) {
+/** Whether a search can be widened from this exact base to every base of its kind. */
+export const canWiden = (item) =>
+  ["Rare", "Magic"].includes(item.rarity) && !!item.base && !!item.category && !/^(map|gem)\b/.test(item.category);
+
+export function tradeUrl(item, league, picked, tolerance, atLeast, anyBase = false) {
   const type = {};
   const query = { status: { option: "securable" }, stats: [], filters: {} };
 
   if (item.rarity === "Unique" && item.identified) {
     query.name = item.name;
     query.type = item.base;
-  } else if (item.rarity === "Rare" && item.category && !item.category.startsWith("map.")) {
-    // Any base of the same kind: the mods are what set the price.
+  } else if (anyBase && canWiden(item)) {
     type.category = { option: item.category };
     type.rarity = { option: "nonunique" };
   } else {
     if (item.base) query.type = item.base;
     else if (item.category) type.category = { option: item.category };
     if (item.rarity === "Unique") type.rarity = { option: "unique" };
+    if (item.rarity === "Rare") type.rarity = { option: "nonunique" };
     if (item.rarity === "Normal" && item.itemLevel >= 75) type.ilvl = { min: item.itemLevel };
   }
   if (Object.keys(type).length) query.filters.type_filters = { filters: type };

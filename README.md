@@ -67,7 +67,7 @@ By default each price is shown in the currency most buyers pay for that item wit
 |---|---|---|
 | Currency, uncut gems, runes, omens and so on | GGG's public Currency Exchange feed | Average of completed trades, weighted by volume, from the last 3 hours (up to 24 if trades are scarce). GGG publishes each hour after it ends. |
 | Uniques | poe.ninja | Average asking price by name. It ignores your item's exact rolls. |
-| Rares, magic items, bases | Official trade site | A link with your item's mods filled in. The search runs only when you open it. |
+| Rares, magic items, bases | Official trade site | A link with your item's base and mods filled in. "Base" widens it to every item of that kind. The search runs only when you open it. |
 
 `~` marks a price based on very few sales or listings.
 

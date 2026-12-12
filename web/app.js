@@ -1,4 +1,4 @@
-import { tradeUrl } from "/trade.js";
+import { canWiden, tradeUrl } from "/trade.js";
 import { unzipBuilds } from "/unzip.js";
 
 const $ = (id) => document.getElementById(id);
@@ -156,7 +156,7 @@ function choice(entry) {
       .filter((m) => !["rune", "implicit", "enchant"].includes(m.type)).map((m) => m.i);
     // Uniques are found by name; their mods only narrow the search if you ask.
     const on = entry.item.rarity === "Unique" ? [] : own;
-    c = { on: new Set(on), tolerance: 0.15, atLeast: Math.max(1, on.length - 1) };
+    c = { on: new Set(on), tolerance: 0.15, atLeast: Math.max(1, on.length - 1), anyBase: false };
     choices.set(entry.id, c);
   }
   return c;
@@ -164,7 +164,7 @@ function choice(entry) {
 function link(entry) {
   const c = choice(entry);
   const picked = entry.item.mods.filter((_, i) => c.on.has(i));
-  return tradeUrl(entry.item, state.league, picked, c.tolerance, Math.min(c.atLeast, picked.length));
+  return tradeUrl(entry.item, state.league, picked, c.tolerance, Math.min(c.atLeast, picked.length), c.anyBase);
 }
 const tradeLink = (entry, text, cls) =>
   el("a", { class: cls, href: link(entry), target: "_blank", rel: "noreferrer" }, text);
@@ -269,7 +269,13 @@ function search(entry) {
     [[0, "same or better"], [0.15, "within 15%"], [0.3, "within 30%"]].map(([v, t]) => el("option", { value: String(v) }, t)));
   tol.value = String(c.tolerance);
   tol.dataset.key = `tol-${entry.id}`;
-  return [set, el("div", { class: "opts" }, needLabel, el("label", {}, "Rolls ", tol)), go];
+  const base = canWiden(item) && el("select", { onchange: () => { c.anyBase = base.value === "any"; update(); } },
+    el("option", { value: "same" }, `${item.base} only`), el("option", { value: "any" }, `all ${item.itemClass}`));
+  if (base) {
+    base.value = c.anyBase ? "any" : "same";
+    base.dataset.key = `base-${entry.id}`;
+  }
+  return [set, el("div", { class: "opts" }, base && el("label", {}, "Base ", base), needLabel, el("label", {}, "Rolls ", tol)), go];
 }
 
 function latest(entry) {

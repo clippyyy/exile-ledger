@@ -5,4 +5,6 @@ export function tradeUrl(
   picked: Mod[],
   tolerance: number,
   atLeast: number,
+  anyBase?: boolean,
 ): string;
+export function canWiden(item: Item): boolean;

@@ -167,7 +167,12 @@ Deno.test("trade link", () => {
     "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast",
   );
   const q = JSON.parse(u.searchParams.get("q")!).query;
-  eq(q.filters.type_filters.filters.category.option, "weapon.bow");
+  // The same base unless you widen it: other bases have different damage or defences.
+  eq([q.type, q.filters.type_filters.filters], [i.base, { rarity: { option: "nonunique" } }]);
+  const wide = JSON.parse(
+    new URL(tradeUrl(i, "Standard", i.mods, 0.15, 2, true)).searchParams.get("q")!,
+  ).query;
+  eq([wide.type, wide.filters.type_filters.filters.category.option], [undefined, "weapon.bow"]);
   eq([q.stats[0].value.min, q.stats[0].filters.length, q.stats[0].filters[2].value.min], [
     2,
     3,
