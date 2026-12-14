@@ -201,7 +201,7 @@ export class Exchange {
       if (h < Date.now() / 1000 - KEEP_HOURS * HOUR) await Deno.remove(`${this.dir}/${f.name}`);
       else {
         const d = await readJson<HourData>(`${this.dir}/${f.name}`);
-        if (d) this.#hours.set(h, d);
+        if (d && Object.values(d).every(Array.isArray)) this.#hours.set(h, d);
       }
     }
     this.#cache.clear();

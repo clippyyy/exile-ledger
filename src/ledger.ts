@@ -3,7 +3,7 @@ import { CHAOS, type Core, DIVINE, EXALTED, Exchange, type ExchangePrice } from 
 import { type UniqueLine, Uniques } from "./uniques.ts";
 import type { Item } from "./items.ts";
 import { type Build, matchBuild } from "./build.ts";
-import { readJson, sha256, writeJson } from "./util.ts";
+import { readSaved, sha256, writeJson } from "./util.ts";
 
 export interface Entry {
   id: string;
@@ -53,8 +53,9 @@ export class Ledger {
   }
 
   async load() {
-    const s = await readJson<Saved>(this.file);
-    if (!s || !Array.isArray(s.entries)) return;
+    const s = await readSaved<Saved>(this.file, (s) => Array.isArray(s.entries));
+    if (!s) return;
+    s.entries = s.entries.filter((e) => e?.id && Array.isArray(e.item?.mods));
     this.#state = { ...this.#state, ...s };
     const stages: unknown = s.build?.stages;
     if (
@@ -146,6 +147,54 @@ export class Ledger {
     this.#state.stage = n as number | null;
     this.#save();
     return true;
+  }
+
+  get build() {
+    return this.#state.build;
+  }
+  get stage() {
+    return this.#state.stage;
+  }
+  item(id: string): Item | null {
+    return this.#state.entries.find((e) => e.id === id)?.item ?? null;
+  }
+
+  /** Today's price of these currencies, in exalted. */
+  costs(names: string[]): Record<string, number> {
+    const prices = this.league ? this.exchange.prices(this.league) : new Map<string, ExchangePrice>();
+    return Object.fromEntries(names.flatMap((n) => {
+      const ids = this.#byName.get(n) ?? [];
+      const ex = ids.includes(EXALTED) ? 1 : ids.map((i) => prices.get(i)?.ex).find((x) => x);
+      return ex ? [[n, Math.round(ex * 100) / 100]] : [];
+    }));
+  }
+
+  async ensureUniques() {
+    if (this.league) await this.uniques.ensureAll(this.league);
+  }
+  /** What the loot filter should mark as selling for at least this many exalted. */
+  valuable(min: number): { sell: string[]; jackpot: string[]; uniques: string[] } {
+    const league = this.league, out = { sell: [] as string[], jackpot: [] as string[], uniques: [] as string[] };
+    if (!league) return out;
+    const prices = this.exchange.prices(league), div = prices.get(DIVINE)?.ex ?? Infinity;
+    const add = (id: string, ex: number) => {
+      const name = this.items[id]?.[0];
+      if (name && ex >= min) (ex >= div ? out.jackpot : out.sell).push(name);
+    };
+    add(EXALTED, 1);
+    // One odd hour can lift the average, so the middle hour has to agree.
+    const middle = (p: ExchangePrice) => {
+      const h = p.history.slice(-p.hours).filter((x) => x !== null).sort((a, b) => a - b);
+      return h[(h.length - 1) >> 1] ?? p.ex;
+    };
+    for (const [id, p] of prices) if (!p.thin) add(id, Math.min(p.ex, middle(p)));
+    // Dropped uniques don't say which one they are, and almost every base has one
+    // worth an exalted, so only point out bases that could be worth a divine.
+    for (const l of this.uniques.all(league)) {
+      const rate = l.unit === "exalted" ? 1 : l.unit === "divine" ? div : prices.get(CHAOS)?.ex ?? 0;
+      if (l.listings >= 5 && !l.corrupted && l.value * rate >= Math.max(min, div)) out.uniques.push(l.base);
+    }
+    return out;
   }
 
   #tradable(item: Item): boolean {

@@ -2,9 +2,9 @@
 
 A price checker for Path of Exile 2 that runs on your own PC. Hover over an item in game, press **Ctrl+C**, and its price appears on a live page, next to everything else you've checked and what it's all worth.
 
-Load the build you're following and it also points out items that suit it.
+Load the build you're following and it also points out items that suit it. Tell it what you're wearing and it says whether a find is an upgrade, what to look for next, and when crafting is worth the currency. On Linux it can add all that to your loot filter.
 
-![Exile Ledger showing a list of priced items, with an exile standing in a torchlit hall](docs/screenshot.png)
+![Exile Ledger recommending a pair of boots, with the next upgrades to look for below and an exile standing in a torchlit hall](docs/screenshot.png)
 
 This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
 
@@ -57,6 +57,27 @@ Choose your build's `.build` file, or the zip from a Mobalytics guide, in the "Y
 
 Guides often have several stages, such as one per act. Pick one under "Match against", or leave it on every stage. Passive skills aren't used.
 
+## Your gear and upgrades
+
+Made with melee characters in armour or evasion in mind. Bows and crossbows are compared by their damage, but spells, minions and energy shield builds won't get useful advice yet.
+
+1. Click **Enter your stats** and copy the numbers from your character sheet. On Linux, add your character's name and your level then updates by itself.
+2. In game, press **Ctrl+C** over each piece you're wearing, then click **Wearing it** on the page.
+
+From then on, every item you copy is compared with what you wear in that slot. Each slot also shows what to look for next: rolls that can drop at your level and would beat what you have. When you click **Wearing it** on an upgrade, that becomes the new piece to beat. **Undo** reverses the last swap.
+
+For an item that isn't an upgrade yet, the page also says whether it's worth spending currency on: the orbs to use, what they cost today, and the rough odds of beating what you wear. It does the same for the piece you have on. The game doesn't publish its mod chances, so the odds assume every kind of mod is equally likely and better rolls are rarer.
+
+Flasks are judged on how much they restore, how fast and how often. Charms aren't scored: the page shows which ones your build uses, and your belt decides how many fit.
+
+Scores balance life, missing resistances and damage. They're a rough guide: special effects on uniques aren't scored.
+
+## Loot filter
+
+Linux only for now. Nothing is written until you click **Make my loot filter**. You need an online filter chosen in the game's options first, such as NeverSink's.
+
+The app then writes `ExileLedger.filter` next to your game settings. It's a copy of the online filter you had chosen, with a few looks added: your weakest slots, other gear for your build, currency and gems worth at least the price you set, and anything worth a divine or more. Unidentified uniques don't say which one they are, so only bases that could be worth a divine stand out. Choose it in the game's options. The page tells you when it's worth reloading. Your original filter isn't changed, but the copy doesn't pick up its later updates while ExileLedger is selected.
+
 ## Which currency
 
 By default each price is shown in the currency most buyers pay for that item with, and the last item panel shows the full split. "Prices in" switches everything to exalted, chaos or divine. Uniques have no payment data, so they show exalted, or divine once they're worth at least one.
@@ -76,18 +97,20 @@ By default each price is shown in the currency most buyers pay for that item wit
 - The page is served on 127.0.0.1 only, so other devices can't reach it.
 - Other websites can't use it. Programs need a secret kept in your data folder, so only programs running as your own user could get it.
 - Browsers share cookies between everything on 127.0.0.1, so another local web app you open could receive this page's login. It would only give access to your ledger, and it changes every time Exile Ledger starts.
-- The server runs under Deno's permission system. It can read its own folder, write its data folder, and reach `web.poecdn.com` and `poe.ninja`. It can't start programs or read your other files.
+- The server runs under Deno's permission system. It can read its own folder, write its data folder, and reach `web.poecdn.com` and `poe.ninja`. On Linux it can also use the few game files below. It can't start programs or read your other files.
+- On Linux it reads the game's log, for your level and area. The log also contains chat: every other line is dropped as it is read, and nothing from it is kept.
+- If you ask for a loot filter, it also reads the filter you chose and the game's settings file, which names it. It uses nothing else from that file. The only file it writes there is `ExileLedger.filter`.
 - It never asks for a Path of Exile login, cookie or session ID.
 - The copy helper (`windows/helper.ts` or `helper/copy_helper.py`) does the one job the server can't: reading the clipboard. It isn't sandboxed. It reads the clipboard once when the clipboard changes while the game is focused, and drops anything that isn't an item. It never presses keys or touches the game.
 - The downloads are built and tested by GitHub from the code on this page, and contain the official [Deno](https://deno.com) program that runs it. The only other thing it uses is `python3-xlib`, on Linux. `SHA256SUMS.txt` on the Releases page lists what each download should hash to.
 
 ## What leaves your computer
 
-- The app asks `web.poecdn.com` for hourly currency trades and `poe.ninja` for unique prices. poe.ninja sees the league and the type of unique, not your item.
+- The app asks `web.poecdn.com` for hourly currency trades and `poe.ninja` for unique prices. poe.ninja sees the league and the type of unique, not your item. With a loot filter, every type is loaded, not only those you've copied.
 - Your browser loads item pictures from `web.poecdn.com`.
 - Opening a trade link sends that item's details to pathofexile.com.
 
-These sites see your IP address, as with any website. Your ledger and build are never uploaded, and there is no tracking.
+These sites see your IP address, as with any website. Your ledger, build and gear are never uploaded, and there is no tracking.
 
 ## Updating and removing
 
@@ -95,15 +118,15 @@ These sites see your IP address, as with any website. Your ledger and build are 
 
 **Remove on Windows:** Settings > Apps > Installed apps > Exile Ledger > Uninstall.
 
-**Remove on Linux:** `~/.local/lib/exile-ledger/linux/install.sh --uninstall`
+**Remove on Linux:** `~/.local/lib/exile-ledger/linux/install.sh --uninstall`. If you made a loot filter, choose another in the game and delete `ExileLedger.filter`.
 
-Your ledger, build, saved prices and a secret key are in `%LOCALAPPDATA%\ExileLedger` on Windows and `~/.local/share/exile-ledger` on Linux. Don't share that folder.
+Your ledger, build, gear, character name, saved prices and a secret key are in `%LOCALAPPDATA%\ExileLedger` on Windows and `~/.local/share/exile-ledger` on Linux. Don't share that folder.
 
 ## Limits
 
 - Prices are a guide. Very new leagues have few trades and listings, so some items show no price.
 - Rares have no price, only a link to similar items on the trade site.
-- poe.ninja asks apps given to many people to fetch its data through one shared server instead of from each person's PC. This app doesn't do that yet. While it runs, it loads each category of unique in your ledger at most once an hour.
+- poe.ninja asks apps given to many people to fetch its data through one shared server instead of from each person's PC. This app doesn't do that yet. While it runs, it loads each category of unique at most once an hour.
 
 ## Development
 
@@ -113,10 +136,12 @@ To run it from source, install [Deno](https://deno.com) 2, then run `./exile-led
     scripts/package.sh      # build the downloads into dist/
     art/build.sh            # redraw the pictures; needs g++, python3 and ImageMagick
     deno run --allow-net=repoe-fork.github.io,raw.githubusercontent.com --allow-write=data scripts/build-data.ts
+    deno run --allow-net=repoe-fork.github.io --allow-write=data scripts/build-gear.ts
+    deno run --allow-net=repoe-fork.github.io --allow-read=data,src --allow-write=data scripts/build-pools.ts
 
-Run the last command after a game patch to pick up new items and mods.
+Run the last three commands after a game patch to pick up new items and mods.
 
-To publish a version, change `VERSION` in `src/util.ts`, then push a tag such as `v0.3.0`. GitHub tests both downloads and adds them to the Releases page.
+To publish a version, change `VERSION` in `src/util.ts`, then push a tag such as `v0.4.0`. GitHub tests both downloads and adds them to the Releases page.
 
 ## License
 

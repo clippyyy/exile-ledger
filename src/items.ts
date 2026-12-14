@@ -12,7 +12,24 @@ export interface Mod {
   low?: true;
 }
 
+/** What the game prints above the mods, with quality and local mods included. */
+export interface Props {
+  /** average damage per hit */
+  phys: number;
+  ele: number;
+  aps: number;
+  armour: number;
+  evasion: number;
+  shield: number;
+  level: number;
+  str: number;
+  dex: number;
+  int: number;
+  quality?: number;
+}
+
 export interface Item {
+  props?: Props;
   itemClass: string;
   rarity: Rarity;
   name: string;
@@ -22,6 +39,8 @@ export interface Item {
   itemLevel: number | null;
   tier: number | null;
   corrupted: boolean;
+  /** nothing can be added to a mirrored item */
+  mirrored?: true;
   identified: boolean;
   mods: Mod[];
 }
@@ -146,6 +165,34 @@ const singular = (itemClass: string) =>
   itemClass === "Gloves" ? itemClass : itemClass.replace(/s$/, "");
 export const modKey = (ids: string[]) => ids[0].slice(ids[0].indexOf(".") + 1);
 
+function readProps(lines: string[]): Props {
+  const p: Props = {
+    phys: 0, ele: 0, aps: 0, armour: 0, evasion: 0, shield: 0, level: 0, str: 0, dex: 0, int: 0,
+  };
+  const n = (s: string | undefined) => Number((s ?? "").replace(/,/g, "")) || 0;
+  const damage = (s: string) =>
+    [...s.matchAll(/([\d,]+)-([\d,]+)/g)].reduce((t, m) => t + (n(m[1]) + n(m[2])) / 2, 0);
+  for (const l of lines) {
+    const m = l.match(/^([A-Za-z ]+): (.+)$/);
+    if (!m) continue;
+    const [, name, rest] = m;
+    if (name === "Physical Damage") p.phys = damage(rest);
+    else if (/^(Elemental|Fire|Cold|Lightning|Chaos) Damage$/.test(name)) p.ele += damage(rest);
+    else if (name === "Attacks per Second") p.aps = parseFloat(rest) || 0;
+    else if (name === "Armour") p.armour = n(rest.match(/^[\d,]+/)?.[0]);
+    else if (name === "Evasion Rating") p.evasion = n(rest.match(/^[\d,]+/)?.[0]);
+    else if (name === "Quality") p.quality = n(rest.match(/\d+/)?.[0]);
+    else if (name === "Energy Shield") p.shield = n(rest.match(/^[\d,]+/)?.[0]);
+    else if (name === "Requires") {
+      p.level = n(rest.match(/Level (\d+)/)?.[1]);
+      const need = (a: string) =>
+        n(rest.match(new RegExp(`(\\d+)(?: \\([a-z]+\\))? ${a}`))?.[1]);
+      [p.str, p.dex, p.int] = [need("Str"), need("Dex"), need("Int")];
+    }
+  }
+  return p;
+}
+
 export function parseItem(raw: string, stats: StatTable, equipment: string[]): Item | null {
   if (raw.length > MAX_ITEM_TEXT || !raw.startsWith("Item Class: ")) return null;
   const sections = raw.replace(/\r/g, "").split(/\n-{8}\n/)
@@ -180,7 +227,7 @@ export function parseItem(raw: string, stats: StatTable, equipment: string[]): I
   const [category, group] = Object.hasOwn(CLASSES, itemClass) ? CLASSES[itemClass] : [null, ""];
 
   const mods: Mod[] = [];
-  if (category && identified && ["Magic", "Rare", "Unique"].includes(rarity)) {
+  if (category && identified && ["Normal", "Magic", "Rare", "Unique"].includes(rarity)) {
     for (const lines of sections.slice(1)) {
       if (NOT_MODS.test(lines[0] ?? "")) continue;
       let type = "explicit";
@@ -233,7 +280,9 @@ export function parseItem(raw: string, stats: StatTable, equipment: string[]): I
     itemLevel: num(/^Item Level: (\d+)/),
     tier: num(/^Waystone Tier: (\d+)/),
     corrupted: all.some((l) => l === "Corrupted" || l === "Twice Corrupted"),
+    ...(all.includes("Mirrored") ? { mirrored: true as const } : {}),
     identified,
     mods,
+    ...(category ? { props: readProps(all) } : {}),
   };
 }

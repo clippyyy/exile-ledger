@@ -52,6 +52,15 @@ def open_page(port, data_dir):
         print(f"Open this link in your browser within a minute: {url}", flush=True)
 
 
+def set_totals(port, data_dir, pairs):
+    totals = {}
+    for p in pairs:
+        key, _, value = p.partition("=")
+        totals[key] = value if key == "name" else int(value)
+    post(port, data_dir, "/api/totals", json.dumps(totals).encode())
+    print("Saved.")
+
+
 class Helper:
     def __init__(self, args):
         from Xlib import X, display
@@ -135,8 +144,15 @@ if __name__ == "__main__":
     ap.add_argument("--port", type=int, required=True)
     ap.add_argument("--window-class", default=WINDOW_CLASS)
     ap.add_argument("--open", action="store_true", help="open the page and exit")
+    ap.add_argument("--totals", nargs="+", metavar="NAME=NUMBER",
+                    help="save numbers from your character sheet and exit")
     a = ap.parse_args()
-    if a.open:
+    if a.totals:
+        try:
+            set_totals(a.port, a.data, a.totals)
+        except (OSError, ValueError) as err:
+            sys.exit(f"Could not save that: {err}")
+    elif a.open:
         open_page(a.port, a.data)
     else:
         try:

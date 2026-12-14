@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Start Exile Ledger:      exile-ledger
 # Reopen the page:         exile-ledger open   (or start it again)
+# Update your character:   exile-ledger totals level=28 fire=51 cold=38 lightning=48 chaos=4 str=78 dex=38 int=17
 set -euo pipefail
 app="$(dirname "$(realpath "${BASH_SOURCE[0]}")")"
 data="${XDG_DATA_HOME:-$HOME/.local/share}/exile-ledger"
@@ -9,8 +10,9 @@ helper=(/usr/bin/python3 -I "$app/helper/copy_helper.py" --data "$data" --port "
 
 case "${1:-}" in
   open) exec "${helper[@]}" --open ;;
+  totals) shift; exec "${helper[@]}" --totals "$@" ;;
   "" | --no-open) ;;
-  *) echo "Usage: exile-ledger [open]"; exit 2 ;;
+  *) echo "Usage: exile-ledger [open | totals NAME=NUMBER...]"; exit 2 ;;
 esac
 deno="$app/runtime/deno" # included in the downloads
 [[ -x "$deno" ]] || deno="$(command -v deno)" || { echo "Exile Ledger needs Deno: https://deno.com" >&2; exit 1; }
@@ -26,12 +28,30 @@ if [[ "$app$data" == *,* ]]; then
   echo "Deno can't handle a comma in a folder name. Move Exile Ledger somewhere else." >&2; exit 1
 fi
 
+# The game, if Steam has it: in its usual folder, or in a library on another drive.
+steam="${XDG_DATA_HOME:-$HOME/.local/share}/Steam" log="" docs=""
+while IFS= read -r lib; do
+  lib="$lib/steamapps"
+  [[ -d "$lib/common/Path of Exile 2" ]] || continue
+  log="$(realpath -m "$lib/common/Path of Exile 2/logs/Client.txt")"
+  docs="$(realpath -m "$lib/compatdata/2694490/pfx/drive_c/users/steamuser/Documents/My Games/Path of Exile 2")"
+  break
+done < <(echo "$steam"; sed -n 's/^[[:space:]]*"path"[[:space:]]*"\(.*\)"[[:space:]]*$/\1/p' "$steam/steamapps/libraryfolders.vdf" 2>/dev/null)
+read="$app,$data" write="$data"
+if [[ -f "$log" && "$log" != *,* ]]; then read+=",$log"; else log=""; fi
+if [[ -d "$docs" && "$docs" != *,* ]]; then
+  read+=",$docs/OnlineFilters,$docs/poe2_production_Config.ini,$docs/ExileLedger.filter,$docs/ExileLedger.filter.tmp"
+  write+=",$docs/ExileLedger.filter,$docs/ExileLedger.filter.tmp"
+else docs=""; fi
+
 # The server may read this folder, use its data folder, and reach two sites.
+# From the game it reads the log and your loot filter. It writes one filter,
+# once you ask for it.
 # It cannot run programs, read other files or see environment variables.
 DENO_NO_UPDATE_CHECK=1 "$deno" run --no-prompt --no-remote --no-npm --no-config \
   --allow-net="127.0.0.1:$port,web.poecdn.com:443,poe.ninja:443" \
-  --allow-read="$app,$data" --allow-write="$data" \
-  "$app/src/server.ts" "$data" "$port" &
+  --allow-read="$read" --allow-write="$write" \
+  "$app/src/server.ts" "$data" "$port" "$log" "$docs" &
 server=$!
 trap 'kill $server ${copy:-} 2>/dev/null || true' EXIT
 sleep 1

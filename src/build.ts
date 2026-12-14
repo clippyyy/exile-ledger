@@ -200,6 +200,10 @@ const KIND: Record<string, string> = {
   "flask": "flasks",
 };
 
+/** The weapon the build fights with: the first one a stage lists. */
+export const weaponOf = (stage: Stage | undefined) =>
+  stage?.slots.find((s) => s.category.startsWith("weapon."))?.category ?? null;
+
 /** Same direction, and at least half the roll the build shows. */
 function goodRoll(have: number | null, want: number | null): boolean {
   if (have === null || want === null) return true;
@@ -234,7 +238,7 @@ export function matchBuild(item: Item, build: Build, only: number | null): Match
 
   const base = plainBase(item.base);
   const kind = KIND[item.category] ?? "weapon";
-  let mods: number[] = [];
+  let mods: number[] = [], wanted = 0;
   const byMods: Stage[] = [], byBase: Stage[] = [], levels: (number | null)[] = [];
   for (const stage of stages) {
     let good = false;
@@ -251,7 +255,7 @@ export function matchBuild(item: Item, build: Build, only: number | null): Match
       // One shared mod, like life on a ring, says nothing by itself.
       if (hits.length >= 2) {
         good = true;
-        if (hits.length > mods.length) mods = hits;
+        if (hits.length > mods.length) [mods, wanted] = [hits, Object.keys(slot.mods).length];
       }
       if (sameBase) {
         if (byBase.at(-1) !== stage) byBase.push(stage);
@@ -261,7 +265,7 @@ export function matchBuild(item: Item, build: Build, only: number | null): Match
     if (good) byMods.push(stage);
   }
   if (mods.length) {
-    const why = `Has ${mods.length} mods your build wants on its ${kind}`;
+    const why = `Has ${mods.length} of the ${wanted} mods your build wants on its ${kind}: ${mods.map((n) => item.mods[n].text).join(", ")}`;
     return { why, stages: names(byMods), level: null, mods };
   }
   if (!byBase.length) return null;

@@ -1,6 +1,6 @@
 // Unique item prices from poe.ninja's documented economy endpoints.
 // Asking prices from listings, not completed sales.
-import { fetchCached, reason } from "./util.ts";
+import { fetchCached, lastGood, reason } from "./util.ts";
 
 const API = "https://poe.ninja/poe2/api/economy/stash/current/item/overview";
 // Just under an hour, so the hourly refresh always finds it due.
@@ -64,6 +64,14 @@ export class Uniques {
     return this.#lines.get(`${league}|${this.typeOf(category)}`) ?? null;
   }
 
+  /** Every kind that drops as ordinary loot, one request each. */
+  async ensureAll(league: string) {
+    for (const c of ["weapon.", "armour.", "accessory.ring", "flask.charm", "flask", "jewel"]) await this.ensure(league, c);
+  }
+  all(league: string): UniqueLine[] {
+    return [...this.#lines].flatMap(([k, v]) => k.startsWith(`${league}|`) ? v.lines : []);
+  }
+
   /** Load the one category needed, at most once an hour. */
   async ensure(league: string, category: string | null): Promise<boolean> {
     const type = this.typeOf(category);
@@ -81,11 +89,12 @@ export class Uniques {
             const now = Date.now();
             this.#lines.set(key, { at: now, good: now, lines, error: null });
           } catch (e) {
+            const old = have?.good ? null : await lastGood(`${API}?${q}`, this.dir, parseUniques);
             const error = `Couldn't load poe.ninja prices (${reason(e)})`;
             this.#lines.set(key, {
               at: Date.now(),
-              good: have?.good ?? 0,
-              lines: have?.lines ?? [],
+              good: have?.good || old?.at || 0,
+              lines: old?.data ?? have?.lines ?? [],
               error,
             });
           } finally {

@@ -246,7 +246,7 @@ Deno.test("build: matches gems, uniques and mods, and nothing else", () => {
   eq(gem("Cyclone")!.level, 22);
   const bow = matchBuild(parse(RARE), b, 0)!;
   eq([bow.why, bow.mods, bow.stages], [
-    "Has 2 mods your build wants on its weapon",
+    "Has 2 of the 3 mods your build wants on its weapon: Adds 5 to 82 Lightning Damage, +57 to Accuracy Rating",
     [0, 1],
     ["ACT 1"],
   ]);

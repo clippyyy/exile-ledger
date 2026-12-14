@@ -5,9 +5,15 @@ import { Uniques } from "./uniques.ts";
 import { Ledger } from "./ledger.ts";
 import { MAX_ITEM_TEXT, parseItem } from "./items.ts";
 import { MAX_BUILD_BYTES, readBuild } from "./build.ts";
+import { Gear } from "./gear.ts";
+import { ORBS } from "./craft.ts";
+import { Filter } from "./filter.ts";
+import { follow } from "./gamelog.ts";
 import { sleep } from "./util.ts";
 
-const [dataDir, portArg] = Deno.args;
+// The game's log and documents folder are optional: without them you set your
+// level yourself and no loot filter is written.
+const [dataDir, portArg, logFile, docsDir] = Deno.args;
 const port = Number(portArg);
 if (!dataDir || !port) throw new Error("usage: server.ts <data dir> <port>");
 const HOST = `127.0.0.1:${port}`;
@@ -19,6 +25,7 @@ const stats = await load("data/stats.json");
 const equipment: Record<string, string> = await load("data/equipment.json");
 const bases = Object.keys(equipment);
 const items = await load("data/items.json");
+const gearData = await load("data/gear.json");
 
 // --- access -----------------------------------------------------------------
 const random = () =>
@@ -59,10 +66,15 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 function push() {
   clearTimeout(timer);
   timer = setTimeout(() => {
-    const msg = enc.encode(`data: ${JSON.stringify(ledger.view())}\n\n`);
+    if (!clients.size) return;
+    const msg = enc.encode(`data: ${JSON.stringify(view())}\n\n`);
     for (const c of clients) {
       try {
-        c.enqueue(msg);
+        // A tab that stopped reading would pile these up. It reconnects by itself.
+        if ((c.desiredSize ?? 0) < -20) {
+          clients.delete(c);
+          c.close();
+        } else c.enqueue(msg);
       } catch {
         clients.delete(c);
       }
@@ -72,7 +84,53 @@ function push() {
 const exchange = new Exchange(dataDir, push);
 const uniques = new Uniques(dataDir);
 const ledger = new Ledger(`${dataDir}/ledger.json`, items, exchange, uniques);
+const gear = new Gear(`${dataDir}/character.json`, gearData, stats, await load("data/pools.json"));
+const filter = new Filter(`${dataDir}/filter.json`, docsDir || null, gearData);
 await ledger.load();
+await gear.load();
+await filter.load();
+
+/** The stage you picked, or else the one for the act you're in. */
+const stageNow = () => ledger.stage ?? gear.stageFor(ledger.build);
+function view() {
+  const v = ledger.view(), build = ledger.build, stage = stageNow(), costs = ledger.costs(ORBS);
+  return {
+    ...v,
+    entries: // Crafting odds take some work, so only the newest items get them.
+    v.entries.map((e, i) => ({ ...e, verdict: gear.judge(e.item, build, stage, i < 20 ? costs : undefined) })),
+    gear: gear.view(build, stage),
+    filter: filter.view(),
+  };
+}
+let filterTimer: ReturnType<typeof setTimeout> | undefined;
+/** Rewrite the loot filter shortly after gear, level or prices change. */
+function refilter() {
+  if (!filter.on) return;
+  clearTimeout(filterTimer);
+  filterTimer = setTimeout(async () => {
+    const { weak, weapon, flasks } = gear.weakSlots(ledger.build, stageNow());
+    if (await filter.update({ level: gear.totals.level, weak, weapon, flasks, ...ledger.valuable(filter.sell) })) push();
+  }, 1500);
+}
+// Notice when you pick another filter in the game, even for a moment: that one
+// becomes the filter to build on.
+if (docsDir) {
+  let picked: string | null = null;
+  setInterval(async () => {
+    if (!filter.on) return;
+    const now = await filter.chosen();
+    if (!now || now === picked) return;
+    picked = now;
+    refilter();
+  }, 2000);
+}
+if (logFile) {
+  follow(logFile, (e) => {
+    if (!gear.seen(e)) return;
+    push();
+    refilter();
+  });
+}
 await exchange.loadCached();
 
 async function ensureAll() {
@@ -82,6 +140,8 @@ async function ensureAll() {
   while (true) {
     const done = await exchange.refresh();
     await ensureAll();
+    if (filter.on) await ledger.ensureUniques();
+    refilter();
     // Next full hour plus a few minutes, spread out so copies don't sync up.
     // Short naps, checked against the clock, so a PC waking from sleep catches up.
     const toHour = 3_600_000 - (Date.now() % 3_600_000);
@@ -168,7 +228,19 @@ async function handle(r: Request): Promise<Response> {
     });
   }
 
-  // The copy helper may do exactly two things: add an item, get a login link.
+  // Your character sheet's numbers, from "exile-ledger totals fire=51 ...".
+  if (r.method === "POST" && path === "/api/totals" && isHelper(r)) {
+    let ok = false;
+    try {
+      ok = gear.setTotals(JSON.parse(await readBody(r) ?? ""));
+    } catch { /* not JSON */ }
+    if (!ok) return json({ error: "Bad request" }, 400);
+    push();
+    refilter();
+    return json({ ok });
+  }
+
+  // Otherwise the copy helper may do two things: add an item, get a login link.
   if (r.method === "POST" && (path === "/api/item" || path === "/api/login-code")) {
     if (!isHelper(r) && !(path === "/api/item" && origin === ORIGIN && isBrowser(r))) {
       return reply(401, "Not allowed");
@@ -184,6 +256,7 @@ async function handle(r: Request): Promise<Response> {
     if (!item) return json({ error: "That isn't a Path of Exile item" }, 400);
     if (item.itemClass === "Quest Items") return json({ ok: false, name: item.name });
     await ledger.add(item);
+    gear.refresh(item);
     push();
     ledger.ensure(item).then((changed) => changed && push());
     return json({ ok: true, name: item.name });
@@ -198,7 +271,7 @@ async function handle(r: Request): Promise<Response> {
         start(c) {
           self = c;
           clients.add(c);
-          c.enqueue(enc.encode(`data: ${JSON.stringify(ledger.view())}\n\n`));
+          c.enqueue(enc.encode(`data: ${JSON.stringify(view())}\n\n`));
         },
         cancel: () => void clients.delete(self),
       });
@@ -206,7 +279,9 @@ async function handle(r: Request): Promise<Response> {
     }
     const f = Object.hasOwn(FILES, path) ? FILES[path] : null;
     if (!f) return reply(404, "Not found");
-    return reply(200, await Deno.readFile(new URL(f[0], root)), { "content-type": f[1] });
+    // Artwork may be kept, or icons blink each time the page is redrawn.
+    const keep: Record<string, string> = /^\/(art|fonts)\//.test(path) ? { "cache-control": "private, max-age=3600" } : {};
+    return reply(200, await Deno.readFile(new URL(f[0], root)), { "content-type": f[1], ...keep });
   }
 
   if (r.method === "POST" && path === "/api/build") {
@@ -220,6 +295,7 @@ async function handle(r: Request): Promise<Response> {
       return json({ error: known ? (e as Error).message : "Couldn't read that build" }, 400);
     }
     push();
+    refilter();
     return json({ ok: true });
   }
 
@@ -241,11 +317,24 @@ async function handle(r: Request): Promise<Response> {
     else if (c?.do === "no-build") ledger.setBuild(null);
     else if (c?.do === "stage") ok = ledger.setStage(c.value);
     else if (c?.do === "currency") ok = ledger.setCurrency(String(c.value));
+    else if (c?.do === "wear") {
+      const item = ledger.item(String(c.id));
+      ok = !!item && gear.wear(item, String(c.slot), ledger.build, stageNow());
+    } else if (c?.do === "undo") ok = gear.undo();
+    else if (c?.do === "totals") ok = gear.setTotals(c.value);
+    else if (c?.do === "gem") gear.setGem(String(c.name).slice(0, 80), c.have === true);
+    else if (c?.do === "filter") {
+      ok = await filter.setOn(c.value);
+      // Unique prices are only needed for every kind of item once there's a filter.
+      if (ok && filter.on) ledger.ensureUniques().then(refilter);
+    } else if (c?.do === "sell") ok = await filter.setSell(c.value);
+    else if (c?.do === "reloaded") await filter.reloaded();
     else if (c?.do === "league") {
       ok = ledger.setLeague(String(c.value));
       if (ok) ensureAll();
     } else ok = false;
     if (ok) push();
+    if (ok && ["wear", "undo", "totals", "filter", "sell", "stage", "no-build", "league"].includes(c.do)) refilter();
     return ok ? json({ ok }) : json({ error: "Bad request" }, 400);
   }
   return reply(404, "Not found");

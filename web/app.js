@@ -1,4 +1,4 @@
-import { canWiden, tradeUrl } from "/trade.js";
+import { canWiden, targetUrl, tradeUrl } from "/trade.js";
 import { unzipBuilds } from "/unzip.js";
 
 const $ = (id) => document.getElementById(id);
@@ -166,8 +166,12 @@ function link(entry) {
   const picked = entry.item.mods.filter((_, i) => c.on.has(i));
   return tradeUrl(entry.item, state.league, picked, c.tolerance, Math.min(c.atLeast, picked.length), c.anyBase);
 }
-const tradeLink = (entry, text, cls) =>
-  el("a", { class: cls, href: link(entry), target: "_blank", rel: "noreferrer" }, text);
+function tradeLink(entry, text, cls, key) {
+  const a = el("a", { class: cls, href: link(entry), target: "_blank", rel: "noreferrer" }, text);
+  a.dataset.trade = entry.id; // so a change to the search reaches every link to it
+  a.dataset.key = `${key}-${entry.id}`;
+  return a;
+}
 
 function spark(history) {
   const pts = history.map((v, i) => [i, v]).filter((p) => p[1] !== null);
@@ -189,22 +193,9 @@ function spark(history) {
 }
 
 // --- last item --------------------------------------------------------------
+/** The numbers behind the price. The price itself is at the top of the page. */
 function priceBlock(entry) {
-  const { price } = entry, sold = soldFor(price);
-  if (price.kind === "loading") return [el("p", { class: "big mid" }, "Looking up the price…")];
-  if (price.kind === "none") return [el("p", { class: "big mid" }, price.note)];
-  if (price.kind === "trade") return [];
-  const out = [];
-  if (price.ex === null) {
-    out.push(
-      el("p", { class: "big mid" }, range(price.low, price.high)),
-      el("p", { class: "sub" }, `Could be ${price.maybe.join(", ")}`),
-    );
-  } else {
-    const [n, unit] = money(price.ex, sold);
-    out.push(el("p", { class: "big" }, n, el("small", {}, ` ${unit} each`)));
-    if (entry.qty > 1) out.push(el("p", {}, `${entry.qty.toLocaleString()} are worth ${say(price.ex * entry.qty, sold)}`));
-  }
+  const { price } = entry, sold = soldFor(price), out = [];
   if (price.volume !== undefined) {
     const spread = price.ex !== null && price.high > price.low * 1.005 ? `, ${price.kind === "exchange" ? "hourly averages " : ""}from ${range(price.low, price.high, sold)}` : "";
     out.push(el("p", { class: "sub" }, price.kind === "exchange"
@@ -232,15 +223,17 @@ function priceBlock(entry) {
   return out;
 }
 
+const open = new Set(); // which folded parts are open
+/** A part that opens and closes, and stays that way when the page is redrawn. */
+function fold(key, cls, summary, ...kids) {
+  const d = el("details", { class: cls, open: open.has(key), ontoggle: () => d.open ? open.add(key) : open.delete(key) }, summary, ...kids);
+  summary.dataset.key = `more-${key}`;
+  return d;
+}
 function search(entry) {
   const { item } = entry, c = choice(entry);
-  const go = tradeLink(entry, "Find similar on the trade site", "btn main go");
-  go.dataset.key = `go-${entry.id}`;
-  if (!item.mods.length) return [go];
   const update = () => {
-    go.href = link(entry);
-    const inRow = document.querySelector(`[data-key="trade-${entry.id}"]`);
-    if (inRow) inRow.href = go.href;
+    for (const a of document.querySelectorAll(`[data-trade="${entry.id}"]`)) a.href = link(entry);
   };
   const need = el("select", { onchange: () => { c.atLeast = Number(need.value); update(); } });
   need.dataset.key = `need-${entry.id}`;
@@ -275,23 +268,268 @@ function search(entry) {
     base.value = c.anyBase ? "any" : "same";
     base.dataset.key = `base-${entry.id}`;
   }
-  return [set, el("div", { class: "opts" }, base && el("label", {}, "Base ", base), needLabel, el("label", {}, "Rolls ", tol)), go];
+  const box = fold("search", "", el("summary", {}, "Change the trade search"), set,
+    el("div", { class: "opts" }, base && el("label", {}, "Base ", base), needLabel, el("label", {}, "Rolls ", tol)),
+    tradeLink(entry, "Search the trade site", "btn quietly go", "go"));
+  return box;
 }
 
+// --- gear -------------------------------------------------------------------
+const PART = { weapon: "Weapon", helmet: "Helmet", chest: "Body armour", gloves: "Gloves", boots: "Boots", belt: "Belt", amulet: "Amulet", ring1: "Left ring", ring2: "Right ring",
+  lifeflask: "Life flask", manaflask: "Mana flask", charm1: "Charm", charm2: "Second charm", charm3: "Third charm" };
+const isFlask = (slot) => /flask|charm/.test(slot);
+const slotOf = (name) => [...state.gear.slots, ...state.gear.flasks ?? []].find((s) => s.slot === name);
+/** What you'd gain, then what you'd lose. */
+const diff = (v) => v.changes.length > 0 && el("ul", { class: "diff" }, [true, false].flatMap((good) =>
+  v.changes.filter((c) => c.good === good).map((c) => el("li", { class: good ? "good" : "bad" }, c.text))));
+const blockedText = (v) => v.blocked.length > 0 && `You can't put it on yet: ${v.blocked.join(", ")}.`;
+function wearButton(entry, slot, text, main, where = "wear") {
+  const b = el("button", { type: "button", class: main ? "main" : "", onclick: () => change({ do: "wear", id: entry.id, slot }) }, text);
+  b.dataset.key = `${where}-${entry.id}-${slot}`;
+  return b;
+}
+function wearButtons(entry, main) {
+  const v = entry.verdict;
+  if (!v || v.worn || v.is === "unidentified") return [];
+  if (!v.slot.startsWith("ring")) return [wearButton(entry, v.slot, isFlask(v.slot) ? "Using it" : "Wearing it", main)];
+  const other = v.slot === "ring1" ? "ring2" : "ring1";
+  return [v.slot, other].map((s, i) => wearButton(entry, s, `Wearing it, ${PART[s].toLowerCase()}`, main && !i));
+}
+/** "Orb of Transmutation, Regal Orb, then 2 Exalted Orbs" */
+function orbs(steps) {
+  const runs = [];
+  for (const s of steps) runs.at(-1)?.[0] === s ? runs.at(-1)[1]++ : runs.push([s, 1]);
+  const words = runs.map(([s, n]) => n > 1 ? `${n} ${s.replace(/^Orb/, "Orbs").replace(/Orb$/, "Orbs")}` : s);
+  return words.length > 1 ? `${words.slice(0, -1).join(", ")}, then ${words.at(-1)}` : words[0];
+}
+// --- what to do with the last item -------------------------------------------
+const list = (words) => words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words.at(-1)}` : words[0];
+const are = (part) => /s$/.test(part) ? "are" : "is";
+const odds = (c) => c.chance < 0.01 ? "almost no chance" : `about a ${Math.round(c.chance * 20) * 5 || Math.round(c.chance * 100)}% chance`;
+const spend = (c) => `${c.steps.length > 1 ? "" : "one "}${orbs(c.steps)} ${c.steps.length > 1 ? "cost" : "costs"} ${digits(c.cost)}\u00a0ex, with ${odds(c)}`;
+function craftText(v, part) {
+  const c = v.craft;
+  return `${spend(c).replace(/^one/, "One")} of ${v.worn ? "a real improvement" : `beating your ${part}`}.`;
+}
+function priceText({ price }) {
+  if (price.ex > 0) return `${price.thin ? "about " : ""}${say(price.ex, soldFor(price))} each`;
+  return price.kind === "listing" ? range(price.low, price.high) : null;
+}
+/** Wear it, craft on it, sell it or leave it: one answer, the reason, and the button to press. */
+function decide(entry) {
+  const { item, price, match, verdict: v } = entry, cost = priceText(entry);
+  const part = v && PART[v.slot].toLowerCase(), worn = v && slotOf(v.slot)?.item;
+  const answer = (head, why, tone = "", main = "", also = "") => ({ head, why, tone, main, also });
+  const flask = v && isFlask(v.slot);
+  if (v?.worn && flask) return answer("You're using this", v.slot.startsWith("charm") ? "" : "New finds are compared with it.");
+  if (v?.worn) {
+    return v.craft?.call === "worth"
+      ? answer("Craft on it", `You're wearing it. ${craftText(v, part)}`, "gold")
+      : answer("You're wearing this", "New finds are compared with it.");
+  }
+  if (!item.identified) {
+    return answer("Identify it", v ? `It could replace your ${part}. Use a Scroll of Wisdom, then copy it again.` : "Use a Scroll of Wisdom, then copy it again.");
+  }
+  if (v?.is === "up") {
+    const why = v.say ?? `Better than your ${part}, ${title(worn)}.`, wear = flask ? "Use it" : "Wear it";
+    return v.blocked.length ? answer(`${wear} later`, `${why} It ${list(v.blocked)} first.`, "good") : answer(wear, why, "good", "wear");
+  }
+  if (v?.is === "first") return answer(`Are you ${flask ? "using" : "wearing"} this?`, v.say ?? `I don't know your ${part} yet. If this is the one you ${flask ? "use" : "wear"}, new finds are compared with it.`, "", "wear");
+  if (price.kind === "loading") return answer("Looking up the price…", "");
+  const mine = match && (item.rarity === "Unique" || !v);
+  if (mine) return answer("Keep it for your build", `${match.why} (${[match.stages.join(", "), match.level && `from level ${match.level}`].filter(Boolean).join(", ")}).`, "good");
+  const than = v && (v.say ?? (v.is === "same" ? `About as good as your ${part}, ${title(worn)}.` : `Your ${part}, ${title(worn)}, ${are(part)} better.`));
+  // Your own "sells for" setting decides what's worth selling.
+  if (price.kind === "listing" && price.ex >= (state.filter?.sell ?? 1)) return answer("Sell it", than ?? "", "gold", "trade");
+  if (v?.craft?.call === "worth") return answer("Craft on it", craftText(v, part), "gold");
+  if (v?.craft?.call === "spare") return answer("Maybe craft on it", `Only with currency to spare. ${craftText(v, part)}`, "gilt");
+  if (v) return answer("Leave it", than, "", "", v.craft && (v.craft.better
+    ? `Orbs do more on the ${part} you have. There, ${spend(v.craft.better)} of a real improvement. Here, ${spend(v.craft)}.`
+    : `Save your currency. ${craftText(v, part)}`));
+  if (price.kind === "exchange" && cost) return answer(cost, entry.qty > 1 ? `${entry.qty.toLocaleString()} are worth ${say(price.ex * entry.qty, soldFor(price))}.` : "");
+  if (price.kind === "listing") return answer("Leave it", "");
+  if (price.kind === "none") return answer("No price", `${price.note}.`);
+  return state.gear && state.build && /^(weapon|armour)\./.test(item.category)
+    ? answer("Not for your build", "Search the trade site to see what similar ones cost.", "", "trade")
+    : answer("Check its price", "Search the trade site to see what similar ones cost.", "", "trade");
+}
+function hero(entry) {
+  if (!entry) {
+    return $("call").replaceChildren(el("h2", {}, "Copy an item to start"),
+      el("p", { class: "why" }, "Hover over it in game and press ", el("kbd", {}, "Ctrl+C"), "."));
+  }
+  const { item, price, match, verdict: v } = entry, c = decide(entry), cost = priceText(entry);
+  const keep = c.head === "Keep it for your build";
+  const trade = item.category && tradeLink(entry, "Search the trade site", c.main === "trade" ? "btn main" : "btn", "hero");
+  const undo = v?.worn && state.gear.undo === v.slot && el("button", { type: "button", onclick: () => change({ do: "undo" }) }, "Undo");
+  if (undo) undo.dataset.key = `undo-${entry.id}`;
+  const suits = match && !keep && !v?.worn && !v?.say && `${match.why} (${[match.stages.join(", "), match.level && `from level ${match.level}`].filter(Boolean).join(", ")}).`;
+  // Only what you need before putting it on stays in view. The rest folds away.
+  const on = v && ["up", "first", "unidentified"].includes(v.is), blocked = v && v.is !== "up" && blockedText(v);
+  const warn = on ? [blocked, ...v.notes].filter(Boolean) : [];
+  const rest = [c.also, ...on || !v ? [] : [blocked, ...v.notes], suits].filter(Boolean);
+  $("call").replaceChildren(...[
+    el("div", { class: "what" }, picture(entry), el("div", {}, el("p", { class: `name ${item.rarity}` }, title(item)), el("p", { class: "sub" }, subtitle(item)))),
+    el("h2", { class: c.tone }, c.head),
+    c.why && el("p", { class: "why" }, c.why),
+    cost && cost !== c.head && el("p", { class: "why" }, price.ex > 0 ? "Sells for " : "Could sell for ", el("b", {}, item.identified ? cost.replace(/ each$/, "") : cost), price.maybe && `. It could be ${price.maybe.join(" or ")}`, "."),
+    price.thin && el("p", { class: "thin" }, `Very few ${price.kind === "listing" ? "listings" : "sales"} to go on, so treat the price as a rough guess.`),
+    v && !v.worn && diff(v),
+    warn.map((n) => el("p", { class: "thin" }, n)),
+    el("div", { class: "row" }, wearButtons(entry, c.main === "wear"), undo, trade),
+    rest.length > 0 && fold("why", "why-more", el("summary", {}, "Details"), rest.map((n) => el("p", {}, n))),
+  ].flat().filter(Boolean));
+}
+
+// --- what to upgrade -----------------------------------------------------------
+/** "15%+ movement speed", with what you have now beside it. */
+const lookFor = (t) => el("ul", { class: "seek" }, t.lines.map((l) => el("li", {}, el("b", {}, l.text),
+  l.now && el("span", {}, parseFloat(l.now) === parseFloat(l.text) ? "same as now" : `now ${l.now}`))));
+const sources = (t) => [
+  t.vendor && el("p", {}, "Yours is well below your level, so check the town vendors too."),
+  t.craft && el("p", {}, t.craft),
+  t.base && el("p", {}, `Best base you can wear now: ${t.base}.`),
+  t.trade && state.league && el("a", { class: "btn quietly", href: targetUrl(t.trade, state.league), target: "_blank", rel: "noreferrer" }, "Search the trade site"),
+];
+function slotPicture(s) {
+  const pic = el("span", { class: `pic glyph ${s.item?.rarity ?? "sub"}` }, el("i"));
+  pic.firstChild.style.setProperty("--at", String(glyphFor(s.category)));
+  return pic;
+}
+/** The best upgrade for a slot among the items you've copied and not put on yet. */
+function found(s) {
+  const best = state.entries.filter((e) => e.verdict?.is === "up" && e.verdict.slot === s.slot)
+    .sort((a, b) => b.verdict.points - a.verdict.points)[0];
+  // The last item has all this at the top of the page.
+  if (!best || best === state.entries[0]) return null;
+  return el("li", {}, el("div", {}, el("p", {}, `You found a better ${PART[s.slot].toLowerCase().replace(/^(boots|gloves)$/, "pair of $1")}: `, el("strong", { class: best.item.rarity }, title(best.item))),
+    diff(best.verdict), blockedText(best.verdict) && el("p", { class: "thin" }, blockedText(best.verdict))),
+    wearButton(best, s.slot, isFlask(s.slot) ? "Using it" : "Wearing it", !best.verdict.blocked.length, "found"));
+}
+const wornName = (s) => s.item ? el("span", { class: s.item.rarity }, title(s.item)) : el("span", { class: "sub" }, "not known yet");
+const hasText = (s) => el("p", { class: "has" }, s.item ? `Yours has ${s.has.join(", ") || "nothing your build needs"}.` : "Copy the one you're wearing with Ctrl+C.");
+function weakCard(s) {
+  return el("li", {}, el("div", { class: "slot" }, slotPicture(s), el("p", {}, el("b", {}, PART[s.slot]), wornName(s))),
+    lookFor(s.target),
+    fold(s.slot, "", el("summary", {}, "Where to get one"), hasText(s), sources(s.target)));
+}
+function slotRow(s) {
+  const t = s.target;
+  return el("li", {}, fold(s.slot, "", el("summary", { class: "slot" }, slotPicture(s),
+    el("span", {}, el("b", {}, PART[s.slot]), wornName(s),
+      isFlask(s.slot) ? flaskBrief(s) : el("span", { class: "brief" }, t.lines.length ? t.lines.map((l) => l.text).join(", ")
+        : t.goodUntil !== null ? `Nothing needed until level ${t.goodUntil}`
+        : s.item ? "No suggestions for this kind of weapon" : "Copy the one you're using"))),
+    el("div", { class: "more" }, (s.has.length > 0 || !s.item || !isFlask(s.slot)) && hasText(s), t.lines.length > 0 && !isFlask(s.slot) && lookFor(t), sources(t))));
+}
+function flaskBrief(s) {
+  const t = s.target, next = t.lines[0]?.text;
+  if (!next) return el("span", { class: "brief" }, !s.item ? "Copy the one you're using" : t.goodUntil === null ? "Nothing to change" : t.goodUntil >= 100 ? "The best base there is" : `Good until level ${t.goodUntil}`);
+  return el("span", { class: t.gain > 0 ? "brief ready" : "brief" }, s.slot.startsWith("charm") ? `Your build uses a ${next}` : `You can use a ${next} now`);
+}
+
+const SHEET = [["level", "Level"], ["fire", "Fire"], ["cold", "Cold"], ["lightning", "Lightning"], ["chaos", "Chaos"], ["str", "Str"], ["dex", "Dex"], ["int", "Int"]];
+let editing = false;
+function gearPanel() {
+  const g = state.gear, t = g.totals;
+  const stat = (name, n) => el("span", {}, `${name} `, el("b", {}, String(n)), " ");
+  $("who").replaceChildren(...(t ? [
+    stat("Level", t.level), g.act && g.act < 10 && stat("Act", g.act),
+    ...["fire", "cold", "lightning", "chaos"].map((k) => stat(title1(k), `${t[k]}%`)),
+    ...["str", "dex", "int"].map((k) => stat(title1(k), t[k])),
+  ].filter(Boolean) : []));
+  const edit = el("button", { type: "button", onclick: () => { editing = !editing; keepFocus(gearPanel); } }, editing ? "Cancel" : t ? "Edit stats" : "Enter your stats");
+  edit.dataset.key = "sheet";
+  const undo = g.undo && el("button", { type: "button", onclick: () => change({ do: "undo" }) }, `Undo ${PART[g.undo].toLowerCase()} swap`);
+  if (undo) undo.dataset.key = "gear-undo";
+  $("gear-tools").replaceChildren(...[undo, edit].filter(Boolean));
+  if (editing) {
+    const who = el("input", { type: "text", name: "name", defaultValue: t?.name ?? "", maxLength: 40, autocomplete: "off", spellcheck: false });
+    const boxes = SHEET.map(([k]) => el("input", { type: "number", name: k, defaultValue: String(t?.[k] ?? 0), required: true }));
+    $("gear-note").replaceChildren(el("form", { onsubmit: async (e) => {
+      e.preventDefault();
+      const value = { ...Object.fromEntries(boxes.map((b) => [b.name, b.valueAsNumber])), name: who.value };
+      editing = false;
+      document.activeElement?.blur();
+      if (!(await change({ do: "totals", value }))) editing = true;
+    } }, SHEET.map(([, label], i) => el("label", {}, label, boxes[i])),
+      state.filter && el("label", { class: "who" }, "Character name, so your level updates by itself", who), el("button", { class: "main" }, "Save")));
+  } else {
+    $("gear-note").replaceChildren(...(g.known < g.slots.length
+      ? [`${g.known} of ${g.slots.length} slots known. In game, hover over each piece you're wearing, press Ctrl+C, then click “Wearing it”.`] : []));
+  }
+  // The slots to upgrade next come first, with the most to gain in front.
+  $("found").replaceChildren(...[...g.slots, ...g.flasks ?? []].map(found).filter(Boolean));
+  const weak = g.slots.filter((s) => s.weak).sort((a, b) => b.target.gain - a.target.gain);
+  $("weak").hidden = !weak.length;
+  $("weak-slots").replaceChildren(...weak.map(weakCard));
+  $("rest").textContent = weak.length ? "Other slots, and what to look for" : "What to look for";
+  $("slots").replaceChildren(...g.slots.filter((s) => !s.weak).map(slotRow));
+  $("flask-head").hidden = !g.flasks;
+  $("flasks").replaceChildren(...(g.flasks ?? []).map(slotRow));
+}
+
+function filterPanel() {
+  const f = state.filter;
+  $("filter").hidden = !f;
+  if (!f) return;
+  if (!f.on) {
+    const make = el("button", { type: "button", class: "main", onclick: () => change({ do: "filter", value: true }) }, "Make my loot filter");
+    make.dataset.key = "filter-on";
+    return $("filter-body").replaceChildren(
+      el("p", {}, "Adds your upgrades and valuable drops to the online filter you already use."),
+      el("p", { class: "sub" }, "It writes one new file, ExileLedger.filter, in your game's settings folder. Your own filter isn't changed."),
+      el("div", { class: "row" }, make));
+  }
+  const stop = el("button", { type: "button", onclick: () => change({ do: "filter", value: false }) }, "Stop updating it");
+  stop.dataset.key = "filter-off";
+  const weak = [...new Set(state.gear.slots.filter((s) => s.weak).map((s) => PART[s.slot].toLowerCase().replace(/^(left|right) /, "")))];
+  const done = el("button", { type: "button", class: "main", onclick: () => change({ do: "reloaded" }) }, f.first ? "I've picked it" : "I've reloaded it");
+  done.dataset.key = "filter-done";
+  const sell = el("input", { type: "number", min: "0.1", step: "any", defaultValue: String(f.sell), onchange: () => change({ do: "sell", value: sell.valueAsNumber }) });
+  sell.dataset.key = "filter-sell";
+  $("filter-body").replaceChildren(...[
+    f.error ? el("p", { class: "thin" }, f.error)
+      : !f.ready ? el("p", { class: "sub" }, "Writing it…")
+      : f.first ? el("p", {}, "It's ready. In the game's options, choose ExileLedger as your item filter.")
+      : f.reload ? el("p", {}, "The filter changed, so reload it in the game's options.")
+      : f.stale ? el("p", {}, "Prices have moved since you loaded the filter, so it's worth reloading.")
+      : el("p", { class: "sub" }, "The game has the current version."),
+    f.ready && (f.reload || f.stale) && el("div", { class: "row" }, done),
+    el("ul", { class: "key" },
+      el("li", {}, el("i", { class: "k-weak" }), `Upgrade soon: ${weak.join(", ") || "boots and rings, until I know your gear"}`),
+      el("li", {}, el("i", { class: "k-build" }), "Other gear, flasks and charms for your build"),
+      el("li", {}, el("i", { class: "k-sell" }), el("label", {}, "Currency and gems worth ", sell, " ex or more")),
+      el("li", {}, el("i", { class: "k-jack" }), "Worth a divine or more, or a unique that could be")),
+    f.base && el("p", { class: "sub" }, `Everything else looks the way it does in ${f.base}.`),
+    el("div", { class: "row" }, stop),
+  ].filter(Boolean));
+}
+
+/** The checklist: skills, each with the supports linked to it. */
+function gemList() {
+  const g = state.gear, level = g?.totals?.level ?? 100;
+  if (!g?.gems.length) return null;
+  const line = (gem, under) => {
+    const box = el("input", { type: "checkbox", checked: gem.have, onchange: () => change({ do: "gem", name: gem.name, have: box.checked }) });
+    box.dataset.key = `gem-${under ?? ""}-${gem.name}`;
+    return el("label", { class: under ? "under" : "" }, box, el("span", {}, gem.name), gem.level > level && el("span", {}, `from level ${gem.level}`));
+  };
+  const skills = g.gems.filter((x) => !x.supports.length);
+  const need = g.gems.filter((x) => !x.have && !(x.level > level)).length;
+  return fold("gems", "gems", el("summary", {}, `Gems for ${state.build.stages[g.stage]}: ${need ? `${need} to get` : "you have them all"}`),
+    el("fieldset", {}, el("legend", { class: "sr" }, "Gems you have"), skills.flatMap((s) =>
+      [line(s), ...g.gems.filter((x) => x.supports.includes(s.name)).map((x) => line(x, s.name))])));
+}
+
+/** Price details and trade search for the last item. Hidden if there are neither. */
 function latest(entry) {
-  const box = $("latest");
-  box.hidden = !entry;
-  if (!entry) return;
-  const { item, match } = entry;
-  box.replaceChildren(
-    el("div", { class: "body" },
-      el("div", { class: `head ${item.rarity}` }, picture(entry),
-        el("div", {}, el("h3", { class: item.rarity }, title(item)), el("p", { class: "sub" }, subtitle(item)))),
-      match && el("div", { class: "forbuild" }, el("b", {}, "For your build"), el("p", {}, match.why),
-        el("p", { class: "sub" }, [match.stages.join(", "), match.level && `from level ${match.level}`].filter(Boolean).join(", "))),
-      priceBlock(entry),
-      item.category && search(entry)),
-  );
+  const box = $("latest"), details = entry ? priceBlock(entry) : [];
+  const find = entry?.item.category && entry.item.mods.length > 0 && search(entry);
+  box.hidden = !details.length && !find;
+  if (box.hidden) return box.replaceChildren();
+  box.replaceChildren(el("div", { class: "body" },
+    details.length > 0 && el("h2", {}, "Price details"), details, find));
 }
 
 // --- build ------------------------------------------------------------------
@@ -330,12 +568,12 @@ function buildPanel() {
   const guide = b.link && el("a", { href: b.link, target: "_blank", rel: "noreferrer" }, "open guide");
   if (guide) guide.dataset.key = "build-link";
   $("build-body").replaceChildren(...[
-    el("p", { class: "loaded" }, "Loaded"),
     el("p", { class: "name" }, b.title),
     el("p", { class: "sub" }, b.author && `by ${b.author}`, b.author && guide && ", ", guide),
     b.unread > 0 && el("p", { class: "sub" }, `${plural(b.unread, "gear slot")} in this build couldn't be read, so items for ${b.unread === 1 ? "it" : "them"} aren't marked.`),
     b.stages.length > 1 && el("p", {}, el("label", {}, "Match against ", stage)),
     el("p", { class: "fit" }, fitText()),
+    gemList(),
     noteLine(),
     el("div", { class: "row" }, pick, off),
   ].filter(Boolean));
@@ -377,18 +615,20 @@ function row(entry) {
   qty.dataset.key = `qty-${entry.id}`;
   const each = price.ex > 0 ? (price.thin ? "~" : "") + say(price.ex, sold)
     : price.kind === "listing" ? range(price.low, price.high)
-    : price.kind === "loading" ? "…" : price.kind === "trade" ? "see trade" : "no price";
+    : price.kind === "loading" ? "…" : price.kind === "trade" ? el("span", { class: "sr" }, "only on the trade site") : "no price";
   const remove = el("button", { type: "button", class: "x", title: "Remove", "aria-label": `Remove ${title(item)}`, onclick: () => change({ do: "remove", id: entry.id }) }, "×");
-  const trade = item.category && tradeLink(entry, "Trade site", "btn quietly");
+  const trade = item.category && tradeLink(entry, "Trade site", "btn quietly", "trade");
   trade?.setAttribute("aria-label", `${title(item)} on the trade site`);
-  if (trade) trade.dataset.key = `trade-${entry.id}`;
   remove.dataset.key = `remove-${entry.id}`;
   return el("tr", { class: total !== null && total >= state.highlight ? "worth" : "" },
     el("td", {}, el("div", { class: "item" }, picture(entry), el("div", {},
       el("strong", { class: item.rarity }, title(item)),
-      match && el("span", { class: "chip", title: match.why }, "for your build"),
+      entry.verdict?.worn ? el("span", { class: "chip plain" }, isFlask(entry.verdict.slot) ? "using" : "wearing")
+        : entry.verdict?.is === "up" ? el("span", { class: "chip" }, "upgrade")
+        : entry.verdict?.craft?.call === "worth" ? el("span", { class: "chip gold" }, "worth crafting")
+        : match && el("span", { class: "chip", title: match.why }, "for your build"),
       el("div", { class: "sub" }, subtitle(item))))),
-    el("td", { class: "n" }, price.kind === "exchange" || entry.qty > 1 ? qty : "1"),
+    el("td", { class: "n" }, price.kind === "exchange" || entry.qty > 1 ? qty : el("span", { class: "sub" }, "1")),
     el("td", { class: price.ex > 0 || price.kind === "listing" ? "n" : "n quiet" }, each),
     el("td", { class: "n total" }, total === null ? "" : say(total, sold)),
     el("td", { class: "trend" }, spark(price.history ?? [])),
@@ -420,7 +660,7 @@ function freshness() {
   const end = (state.newestHour + 3600) * 1000, age = Date.now() - end;
   const time = new Date(end).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   const old = age > 3 * 3600e3;
-  setFresh(old ? `Prices are ${plural(Math.floor(age / 3600e3), "hour")} old` : `Trades up to ${time}`, old);
+  setFresh(old ? `Prices are ${plural(Math.floor(age / 3600e3), "hour")} old` : `Prices up to ${time}`, old);
 }
 
 /** Is the user in the middle of an edit here? Being clicked earlier doesn't count. */
@@ -438,7 +678,9 @@ function keepFocus(draw) {
   const rows = $("rows").children;
   // If its row was removed, carry on from the one that took its place.
   const next = [...document.querySelectorAll("[data-key]")].find((n) => n.dataset.key === key) ??
-    (at >= 0 ? rows[Math.min(at, rows.length - 1)]?.querySelector(".x") : null) ?? (at >= 0 ? $("sort") : null);
+    (at >= 0 ? rows[Math.min(at, rows.length - 1)]?.querySelector(".x") : null) ?? (at >= 0 ? $("sort") : null) ??
+    // "Wearing it" and "Undo" go away once used, so move to the button that takes their place.
+    (/^(wear|found|undo|gear-undo)\b/.test(key) ? document.querySelector('[data-key="gear-undo"], [data-key="sheet"]') : null);
   next?.focus({ preventScroll: true });
 }
 
@@ -458,16 +700,9 @@ function render() {
   if (document.activeElement !== $("highlight")) $("highlight").value = String(s.highlight);
 
   const priced = s.entries.filter((e) => e.price.ex > 0);
-  const left = s.entries.length - priced.length;
+  const left = s.entries.length > priced.length;
   const sum = priced.reduce((t, e) => t + e.price.ex * e.qty, 0);
-  $("total").classList.toggle("words", !priced.length);
-  if (priced.length) {
-    const [n, unit] = money(sum);
-    $("total").replaceChildren(n, el("small", {}, unit));
-  } else $("total").textContent = "What's it worth, exile?";
-  $("total-note").textContent = priced.length
-    ? `for ${plural(priced.length, "item")} in your ledger${left ? `, plus ${left} without a price` : ""}`
-    : "Hover over an item in game and press Ctrl+C to find out.";
+  $("total").replaceChildren(...(priced.length ? [el("b", {}, say(sum)), left ? ` for ${priced.length} of ${plural(s.entries.length, "item")}` : ` for ${plural(priced.length, "item")}`] : []));
 
   $("only-wrap").hidden = !s.build;
   const shown = s.entries.filter((e) => !(local.only && s.build) || e.match);
@@ -477,7 +712,12 @@ function render() {
   keepFocus(() => {
     if (!busy($("rows"))) $("rows").replaceChildren(...shown.map(row));
     if (!busy($("build-body"))) buildPanel();
+    hero(top);
     if (!busy($("latest"))) latest(top);
+    $("gear").hidden = !s.gear; // a server from before this page was updated
+    // Prices arrive while you type, and a redraw would empty the form.
+    if (s.gear && !busy($("gear")) && !(editing && $("gear-note").querySelector("form"))) gearPanel();
+    if (s.gear && !busy($("filter-body"))) filterPanel();
   });
   $("table").hidden = !shown.length;
   $("tools").hidden = !s.entries.length;
@@ -493,15 +733,13 @@ function render() {
   }
   if (fresh && lastSeen !== null) {
     replay($("hall"), "flare");
+    replay($("call"), "new");
     toSay = top.id;
   }
   // Say it once the price is known.
   if (toSay && top?.id === toSay && top.price.kind !== "loading") {
-    const p = top.price;
-    const price = p.ex > 0 ? `${say(p.ex, soldFor(p))} each`
-      : p.kind === "listing" ? range(p.low, p.high)
-      : p.kind === "trade" ? "check the trade site" : "no price";
-    $("said").textContent = `${title(top.item)}, ${price}${top.match ? ", for your build" : ""}`;
+    const c = decide(top), price = priceText(top);
+    $("said").textContent = [title(top.item), c.head, c.why, c.head !== price && price].filter(Boolean).map((t) => t.replace(/[.…]$/, "")).join(". ");
     toSay = null;
   }
   lastSeen = Math.max(lastSeen ?? 0, top?.at ?? 0);

@@ -49,4 +49,25 @@ export function tradeUrl(item, league, picked, tolerance, atLeast, anyBase = fal
   return `https://www.pathofexile.com/trade2/search/poe2/${encodeURIComponent(league)}?q=${encodeURIComponent(q)}`;
 }
 
+/** Search for the next item to look for in a slot: any base, most of the stats. */
+export function targetUrl(t, league) {
+  const query = {
+    status: { option: "securable" },
+    stats: [{ type: "and", filters: [] }],
+    filters: {
+      type_filters: { filters: { category: { option: t.category }, rarity: { option: "nonunique" } } },
+      req_filters: { filters: { lvl: { max: t.level } } },
+    },
+  };
+  if (t.pdps) query.filters.equipment_filters = { filters: { pdps: { min: t.pdps } } };
+  if (t.mods.length) {
+    const filters = (mods) => mods.map((m) => ({ id: m.ids[0], value: { min: m.value } }));
+    const must = t.mods.filter((m) => m.must), rest = t.mods.filter((m) => !m.must);
+    query.stats = [{ type: "and", filters: filters(must) }];
+    if (rest.length) query.stats.push({ type: "count", value: { min: Math.max(1, rest.length - 1) }, filters: filters(rest) });
+  }
+  const q = JSON.stringify({ query, sort: { price: "asc" } });
+  return `https://www.pathofexile.com/trade2/search/poe2/${encodeURIComponent(league)}?q=${encodeURIComponent(q)}`;
+}
+
 const round = (n) => Math.round(n * 10) / 10;
