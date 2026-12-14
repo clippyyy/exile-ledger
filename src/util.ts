@@ -10,6 +10,26 @@ export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const pausedUntil = new Map<string, number>();
 
+/** Seconds to hold off, from GGG's X-Rate-Limit-* headers: a window already full, or a restriction
+ *  in force. `X-Rate-Limit-<rule>` is "max:period:restriction,..." and its `-State` header
+ *  "hits:period:restricted,...", for each rule named in `X-Rate-Limit-Rules`.
+ *  https://www.pathofexile.com/developer/docs (rate limits) */
+export function rateLimitWait(headers: Headers): number {
+  let wait = 0;
+  const rules = (headers.get("x-rate-limit-rules") ?? "").split(",").map((r) => r.trim());
+  for (const rule of rules.filter(Boolean)) {
+    const limits = (headers.get(`x-rate-limit-${rule}`) ?? "").split(",");
+    const states = (headers.get(`x-rate-limit-${rule}-state`) ?? "").split(",");
+    for (let i = 0; i < Math.min(limits.length, states.length); i++) {
+      const [max, period] = limits[i].split(":").map(Number);
+      const [hits, , restricted] = states[i].split(":").map(Number);
+      if (restricted > 0) wait = Math.max(wait, restricted);
+      else if (max > 0 && hits >= max && period > 0) wait = Math.max(wait, period);
+    }
+  }
+  return Math.min(wait, 86400);
+}
+
 async function request(url: string, headers: Record<string, string> = {}): Promise<Response> {
   const host = new URL(url).host;
   const wait = (pausedUntil.get(host) ?? 0) - Date.now();
@@ -19,6 +39,12 @@ async function request(url: string, headers: Record<string, string> = {}): Promi
     redirect: "error",
     signal: AbortSignal.timeout(30_000),
   });
+  // Stop before a limit is passed, not only after a refusal (GGG's feed sends these headers only
+  // if it rate-limits; today's CDN answers carry none, so this is a safeguard).
+  const hold = rateLimitWait(r.headers);
+  if (hold > 0) {
+    pausedUntil.set(host, Math.max(pausedUntil.get(host) ?? 0, Date.now() + hold * 1000));
+  }
   if (r.status === 429 || r.status === 403 || r.status >= 500) {
     await r.body?.cancel();
     const s = Number(r.headers.get("retry-after"));
