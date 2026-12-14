@@ -1,5 +1,9 @@
 export const VERSION = "0.3.1";
-const USER_AGENT = `exile-ledger/${VERSION} (personal PoE2 price ledger)`;
+// GGG's required form: "OAuth {clientId}/{version} (contact: {contact})". There's no registered
+// client id (GGG isn't taking applications), so the app's name stands in, as in GGG's own example.
+// https://www.pathofexile.com/developer/docs
+export const USER_AGENT =
+  `OAuth exile-ledger/${VERSION} (contact: https://github.com/clippyyy/exile-ledger/issues)`;
 const MAX_BODY = 20 * 1024 * 1024;
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
