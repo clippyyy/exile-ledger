@@ -64,6 +64,17 @@ Deno.test("the lowest resistance is worth most", () => {
   if (!(p("+15% to Fire Resistance") > p("+15% to Chaos Resistance"))) throw new Error("fire should win");
 });
 
+Deno.test("a swap that opens a resistance hole loses, even with more life", () => {
+  const g = fresh();
+  g.setTotals({ level: 37, fire: 65, cold: 49, lightning: 36 });
+  g.wear(ring("+20% to Lightning Resistance", "+25 to maximum Mana"), "ring1", null, null);
+  g.wear(ring("+200 to maximum Life"), "ring2", null, null);
+  const v = g.judge(ring("+77 to maximum Life", "+21% to Cold Resistance"), null, null)!;
+  eq([v.slot, v.is, v.notes], ["ring1", "down", ["It would drop your lightning resistance to 16%."]]);
+  g.setTotals({ level: 37, fire: 65, cold: 49, lightning: 60 });
+  eq(g.judge(ring("+77 to maximum Life", "+21% to Cold Resistance"), null, null)!.is, "up");
+});
+
 Deno.test("rings are compared with the one they improve most", () => {
   const g = fresh();
   g.wear(ring("+40 to maximum Life"), "ring1", null, null);
@@ -133,6 +144,16 @@ Deno.test("the act picks the build stage", () => {
   eq(g.stageFor(b), 1);
   g.seen({ act: 99, area: 70 });
   eq(g.stageFor(b), 2);
+});
+
+Deno.test("a stage can cover several acts", () => {
+  const names = ["ACT 1", "ACT 2", "ACTS 3-6", "Act 7 to Endgame", "CURRENT ENDGAME CHAR"];
+  const b = readBuild(names.map((n) => JSON.stringify({ name: `${n} - Guide`, skills: [] })), {}, equipment, stats);
+  const g = fresh();
+  for (const [act, want] of [[2, 1], [3, 2], [6, 2], [8, 3]]) {
+    g.seen({ act, area: 40 });
+    eq(g.stageFor(b), want);
+  }
 });
 
 const BASE = `#name:mine\r\n# "Fake Orb" in a comment\r\nShow\r\n\tBaseType == "Gold"\r\n\r\n#=====\r\n# [[0400]] Next\r\n#=====\r\nShow\r\n\tClass == "Two Hand Swords" "Boots" "Rings" "Helmets"\r\n\tBaseType == "Chaos Orb" "Divine Orb"\r\n`;

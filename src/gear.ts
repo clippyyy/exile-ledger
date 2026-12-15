@@ -100,11 +100,15 @@ const DAMAGE = 3.5;
 const ELEMENTAL = 0.6;
 const MELEE_LEVEL = 8; // percent damage per skill level, roughly
 
+/** Below this, an elemental resistance is a hole that big hits get through. */
+export const RES_FLOOR = 30;
 /** Resistance is worth most when you have least of it, and nothing past 75%,
- *  save a little because later acts lower it. */
+ *  save a little because later acts lower it. Elemental points under the floor
+ *  are worth far more, so a swap that opens a hole loses even if it adds life. */
 function resist(total: number, chaos = false): number {
   let v = 0, from = -60;
-  for (const [to, each] of [[40, 2], [60, 1.5], [75, 1], [135, 0.1]]) {
+  const steps = chaos ? [[40, 2], [60, 1.5], [75, 1], [135, 0.1]] : [[RES_FLOOR, 8], [40, 3], [60, 1.5], [75, 1], [135, 0.1]];
+  for (const [to, each] of steps) {
     v += Math.max(0, Math.min(total, to) - from) * each;
     from = to;
   }
@@ -626,6 +630,10 @@ export class Gear {
       const bad = SLOTS.filter((s) => s !== slot && (this.#state.worn[s]?.props?.[k] ?? 0) > left);
       if (bad.length) v.notes.push(`You'd be short of ${LABEL[k]} for your ${bad.map(kind).join(" and ")}.`);
     }
+    for (const k of RES) {
+      const after = without[k] + (next[k] ?? 0), before = t[k];
+      if (after < before && after < RES_FLOOR) v.notes.push(`It would drop your ${LABEL[k]} to ${after}%.`);
+    }
     if (item.rarity === "Unique") v.notes.push("Its special effects aren't scored, so read them yourself.");
     const enough = Math.max(8, slot === "weapon" ? 3 * DAMAGE : 0);
     v.is = v.points >= enough ? "up" : v.points <= -enough ? "down" : "same";
@@ -739,7 +747,13 @@ export class Gear {
   stageFor(build: Build | null): number | null {
     const act = this.#state.act;
     if (!build || act === null) return null;
-    const i = build.stages.findIndex((s) => new RegExp(`^act ${act}\\b`, "i").test(s.name));
+    // "ACT 3", "ACTS 3-6", "Act 1 & 2", "Act 4 to Endgame".
+    const i = build.stages.findIndex((s) => {
+      const m = /^acts?\s+(\d+)(?:\s*(?:-|–|&|to)\s*(\d+|endgame))?\b/i.exec(s.name);
+      if (!m) return false;
+      const hi = m[2] === undefined ? +m[1] : /endgame/i.test(m[2]) ? Infinity : +m[2];
+      return act >= +m[1] && act <= hi;
+    });
     return i >= 0 ? i : act > 6 ? build.stages.length - 1 : null;
   }
 
