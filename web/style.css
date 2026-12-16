@@ -186,6 +186,7 @@ summary:hover { color: var(--ink); }
 .top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; padding: 16px 16px 16px 24px; border-bottom: 1px solid var(--hair); min-height: 66px; }
 .tools { flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px 16px; }
 .tools select, .tools input[type="number"] { margin-left: 6px; }
+.budget { font-size: 13px; color: var(--soft); white-space: nowrap; } .budget input { width: 64px; margin-right: 4px; }
 .check { display: flex; gap: 9px; align-items: baseline; }
 #highlight { width: 58px; }
 #total b { color: var(--gold); font-weight: 600; }

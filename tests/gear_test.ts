@@ -97,6 +97,14 @@ Deno.test("accuracy and life gained on hit or kill count", () => {
   if (!(p("Gain 4 Life per Enemy Hit with Attacks") < p("+40 to maximum Life"))) throw new Error("life on hit too high");
 });
 
+Deno.test("armour that applies to elemental damage counts once you wear armour", () => {
+  const g = fresh();
+  g.wear(item("Body Armours", "Chain Mail", "Armour: 400", "Level 20, 30 Str", []), "chest", null, null);
+  for (const s of ["ring1", "ring2"]) g.wear(ring("+10 to maximum Mana"), s, null, null);
+  const p = (...m: string[]) => g.judge(ring("+10 to maximum Mana", ...m), null, null)!.points;
+  if (!(p("20% of Armour also applies to Elemental Damage") > p())) throw new Error("should count");
+});
+
 Deno.test("rings are compared with the one they improve most", () => {
   const g = fresh();
   g.wear(ring("+40 to maximum Life"), "ring1", null, null);

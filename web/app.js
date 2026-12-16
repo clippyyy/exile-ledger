@@ -389,7 +389,8 @@ const sources = (t) => [
   t.vendor && el("p", {}, "Yours is well below your level, so check the town vendors too."),
   t.craft && el("p", {}, t.craft),
   t.base && el("p", {}, `Best base you can wear now: ${t.base}.`),
-  t.trade && state.league && el("a", { class: "btn quietly", href: targetUrl(t.trade, state.league), target: "_blank", rel: "noreferrer" }, "Search the trade site"),
+  t.trade && state.league && el("a", { class: "btn quietly", href: targetUrl(t.trade, state.league, budget()), target: "_blank", rel: "noreferrer" },
+    budget() ? `Search the trade site, up to ${budget()} ex` : "Search the trade site"),
 ];
 function slotPicture(s) {
   const pic = el("span", { class: `pic glyph ${s.item?.rarity ?? "sub"}` }, el("i"));
@@ -428,6 +429,10 @@ function flaskBrief(s) {
   return el("span", { class: t.gain > 0 ? "brief ready" : "brief" }, s.slot.startsWith("charm") ? `Your build uses a ${next}` : `You can use a ${next} now`);
 }
 
+/** Most you want to pay for an upgrade, in exalted orbs; 0 for no limit. Kept in this browser. */
+const budget = () => Math.max(0, Math.floor(Number(localStorage.getItem("budget")) || 0));
+const setBudget = (n) => Number.isFinite(n) && n > 0 ? localStorage.setItem("budget", String(Math.floor(n))) : localStorage.removeItem("budget");
+
 const SHEET = [["level", "Level"], ["fire", "Fire"], ["cold", "Cold"], ["lightning", "Lightning"], ["chaos", "Chaos"], ["str", "Str"], ["dex", "Dex"], ["int", "Int"]];
 let editing = false;
 function gearPanel() {
@@ -442,7 +447,12 @@ function gearPanel() {
   edit.dataset.key = "sheet";
   const undo = g.undo && el("button", { type: "button", onclick: () => change({ do: "undo" }) }, `Undo ${PART[g.undo].toLowerCase()} swap`);
   if (undo) undo.dataset.key = "gear-undo";
-  $("gear-tools").replaceChildren(...[undo, edit].filter(Boolean));
+  const spend = el("label", { class: "budget" }, "Spend up to ", el("input", {
+    type: "number", min: "0", step: "1", placeholder: "any", defaultValue: budget() ? String(budget()) : "",
+    onchange: (e) => { setBudget(e.target.valueAsNumber); keepFocus(gearPanel); },
+  }), " ex");
+  spend.dataset.key = "budget";
+  $("gear-tools").replaceChildren(...[spend, undo, edit].filter(Boolean));
   if (editing) {
     const who = el("input", { type: "text", name: "name", defaultValue: t?.name ?? "", maxLength: 40, autocomplete: "off", spellcheck: false });
     const boxes = SHEET.map(([k]) => el("input", { type: "number", name: k, defaultValue: String(t?.[k] ?? 0), required: true }));

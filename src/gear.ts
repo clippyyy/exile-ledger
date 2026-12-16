@@ -39,7 +39,7 @@ const kind = (slot: SlotName) => slot.replace(/\d$/, "");
 type Stat =
   | "life" | "fire" | "cold" | "lightning" | "chaos" | "str" | "dex" | "int" | "speed" | "phys" | "ele"
   | "haste" | "melee" | "lifePct" | "armour" | "evasion" | "shield" | "mana" | "spirit" | "leech" | "regen" | "rarity"
-  | "accuracy" | "lifeHit" | "lifeKill";
+  | "accuracy" | "lifeHit" | "lifeKill" | "armourEle";
 type Sums = Partial<Record<Stat, number>>;
 const RES = ["fire", "cold", "lightning"] as const;
 const ATTR = ["str", "dex", "int"] as const;
@@ -86,6 +86,10 @@ const MODS: [string, Sums][] = [
   ["Gain # Life per Enemy Hit with Attacks", { lifeHit: 1 }],
   ["Grants # Life per Enemy Hit", { lifeHit: 1 }],
   ["Gain # Life per enemy killed", { lifeKill: 1 }],
+  ["#% of Armour also applies to Elemental Damage", { armourEle: 1 }],
+  ["#% of Armour also applies to Fire Damage", { armourEle: 1 / 3 }],
+  ["#% of Armour also applies to Cold Damage", { armourEle: 1 / 3 }],
+  ["#% of Armour also applies to Lightning Damage", { armourEle: 1 / 3 }],
 ];
 
 /** Bases that only exist as a unique, so there is no plain one to find. */
@@ -111,6 +115,9 @@ const ACCURACY = 0.6;
  *  several enemies, so count a little more than one hit per attack. */
 const HITS_PER_ATTACK = 1.5;
 const ON_HIT = 0.7; // of a point of regeneration, since it stops when you do
+/** Evasion and energy shield next to armour. Armour/evasion bases score close to
+ *  pure armour: most Strength-side passives and the Knight raise both. */
+const EVASION = 0.7, SHIELD = 0.4;
 
 /** Below this, an elemental resistance is a hole that big hits get through. */
 export const RES_FLOOR = 30;
@@ -192,7 +199,7 @@ const LABEL: Record<string, string> = {
   chaos: "chaos resistance", str: "Strength", dex: "Dexterity", int: "Intelligence", speed: "movement speed",
   phys: "added physical damage", ele: "added elemental damage", haste: "attack speed",
   melee: "level of melee skills", lifePct: "maximum life", armour: "armour", evasion: "evasion", shield: "energy shield", mana: "mana", spirit: "Spirit", leech: "life leech",
-  regen: "life regeneration", rarity: "item rarity", accuracy: "accuracy", lifeHit: "life per hit",
+  regen: "life regeneration", rarity: "item rarity", accuracy: "accuracy", armourEle: "of armour against elemental", lifeHit: "life per hit",
   lifeKill: "life per kill",
 };
 /** Trade site totals, which count built-in stats and runes as well. */
@@ -201,7 +208,7 @@ const TOTAL: Record<string, string> = {
   lightning: "pseudo.pseudo_total_lightning_resistance", chaos: "pseudo.pseudo_total_chaos_resistance",
   str: "pseudo.pseudo_total_strength",
 };
-const PERCENT = new Set(["fire", "cold", "lightning", "chaos", "speed", "haste", "leech", "rarity", "lifePct"]);
+const PERCENT = new Set(["armourEle", "fire", "cold", "lightning", "chaos", "speed", "haste", "leech", "rarity", "lifePct"]);
 const r1 = (n: number) => Math.round(n * 10) / 10;
 const amount = (stat: string, n: number) => `${r1(n)}${PERCENT.has(stat) ? "%" : ""} ${LABEL[stat]}`;
 
@@ -482,8 +489,11 @@ export class Gear {
   /** Points for these stats on top of the rest of your character. */
   #points(sums: Sums, defence: number, without: Totals): number {
     const L = this.totals.level;
-    defence += (sums.armour ?? 0) + (sums.evasion ?? 0) * 0.5 + (sums.shield ?? 0) * 0.4;
-    let v = defence * 0.2 * 28 / Math.max(28, L) + (sums.lifePct ?? 0) * (28 + 12 * L + 2 * without.str) / 100;
+    defence += (sums.armour ?? 0) + (sums.evasion ?? 0) * EVASION + (sums.shield ?? 0) * SHIELD;
+    const perArmour = 0.2 * 28 / Math.max(28, L);
+    // Armour that also stops elemental hits: as good as that much armour again.
+    const armour = SLOTS.reduce((n, s) => n + (this.#state.worn[s]?.props?.armour ?? 0), 0);
+    let v = (defence + (sums.armourEle ?? 0) / 100 * armour) * perArmour + (sums.lifePct ?? 0) * (28 + 12 * L + 2 * without.str) / 100;
     for (const [k, n] of Object.entries(sums) as [Stat, number][]) v += (WORTH[k] ?? 0) * n;
     for (const k of RES) v += resist(without[k] + (sums[k] ?? 0)) - resist(without[k]);
     v += resist(without.chaos + (sums.chaos ?? 0), true) - resist(without.chaos, true);
@@ -498,7 +508,7 @@ export class Gear {
     return t;
   }
   #defence = (i: Item | null | undefined) =>
-    (i?.props?.armour ?? 0) + (i?.props?.evasion ?? 0) * 0.5 + (i?.props?.shield ?? 0) * 0.4;
+    (i?.props?.armour ?? 0) + (i?.props?.evasion ?? 0) * EVASION + (i?.props?.shield ?? 0) * SHIELD;
 
   judge(item: Item, build: Build | null, stage: number | null, prices?: Record<string, number>): Verdict | null {
     const slots = this.#fits(item, build, stage);
@@ -579,7 +589,7 @@ export class Gear {
         const dps = (phys + (p.ele + g("eleFlat")) * ELEMENTAL) * p.aps * (hasteNow + g("aps") / 100) / hasteNow;
         return this.#points(sums, 0, without) - mine + (dps - old.all) / old.all * 100 * DAMAGE;
       }
-      const flat = g("armour") + g("evasion") * 0.5 + g("shield") * 0.4;
+      const flat = g("armour") + g("evasion") * EVASION + g("shield") * SHIELD;
       const defence = (this.#defence(item) / defNow + flat) * (defNow + g("defPct") / 100);
       return this.#points(sums, defence, without) - mine;
     });
@@ -681,7 +691,7 @@ export class Gear {
   /** The best base you can put on, by attributes and level. */
   #bestBase(slot: SlotName, category: string): [string, Base] | null {
     if (!/^(weapon|armour)/.test(category)) return null;
-    const t = this.totals, score = (b: Base) => category.startsWith("weapon") ? (b[8] + b[9]) * b[10] : b[5] + b[6] * 0.5;
+    const t = this.totals, score = (b: Base) => category.startsWith("weapon") ? (b[8] + b[9]) * b[10] : b[5] + b[6] * EVASION;
     const free = this.#without(this.#state.worn[slot]);
     return Object.entries(this.data.bases)
       .filter(([name, b]) => b[0] === category && !UNIQUE_ONLY.has(name) && b[1] <= t.level && b[2] <= free.str && b[3] <= free.dex &&
@@ -694,7 +704,9 @@ export class Gear {
     const best = this.#bestBase(slot, category);
     const out: Target = { lines: [], base: best?.[0] ?? null, gain: 0, goodUntil: null, craft: null, vendor: false, trade: null };
     const wornLevel = worn ? this.data.bases[worn.base]?.[1] ?? 0 : 0;
-    const trade = (extra: Record<string, unknown>) => ({ category, level: L, mods: [], ...extra });
+    // Only what you could put on: your level, and attributes from your sheet if you entered it.
+    const attrs = this.#state.totals ? { str: this.totals.str, dex: this.totals.dex, int: this.totals.int } : {};
+    const trade = (extra: Record<string, unknown>) => ({ category, level: L, mods: [], ...attrs, ...extra });
 
     if (slot === "weapon") {
       const a = this.#dps(worn), p = best ? this.#expected(best[1]) : null;
@@ -723,7 +735,7 @@ export class Gear {
     // A ring's built-in stat comes with the base; a rune is yours to add again.
     const built = this.#sums(worn, (t) => t === "implicit"), rolled = this.#sums(worn, (t) => t !== "implicit" && t !== "rune");
     const wornPoints = this.#points(now, this.#defence(worn), without);
-    const base = best ? best[1][5] + best[1][6] * 0.5 : 0;
+    const base = best ? best[1][5] + best[1][6] * EVASION : 0;
     for (const generous of [false, true]) {
       // Pick the three stats that help you most at a roll you can expect.
       const picks = Object.keys(tiers).map((s) => {

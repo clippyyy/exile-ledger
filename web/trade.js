@@ -49,8 +49,9 @@ export function tradeUrl(item, league, picked, tolerance, atLeast, anyBase = fal
   return `https://www.pathofexile.com/trade2/search/poe2/${encodeURIComponent(league)}?q=${encodeURIComponent(q)}`;
 }
 
-/** Search for the next item to look for in a slot: any base, most of the stats. */
-export function targetUrl(t, league) {
+/** Search for the next item to look for in a slot: any base, most of the stats.
+ *  A budget in exalted orbs keeps out anything listed for more. */
+export function targetUrl(t, league, budget = 0) {
   const query = {
     status: { option: "securable" },
     stats: [{ type: "and", filters: [] }],
@@ -59,7 +60,9 @@ export function targetUrl(t, league) {
       req_filters: { filters: { lvl: { max: t.level } } },
     },
   };
+  for (const k of ["str", "dex", "int"]) if (t[k] > 0) query.filters.req_filters.filters[k] = { max: t[k] };
   if (t.pdps) query.filters.equipment_filters = { filters: { pdps: { min: t.pdps } } };
+  if (budget > 0) query.filters.trade_filters = { filters: { price: { max: budget, option: "exalted" } } };
   if (t.mods.length) {
     const filters = (mods) => mods.map((m) => ({ id: m.ids[0], value: { min: m.value } }));
     const must = t.mods.filter((m) => m.must), rest = t.mods.filter((m) => !m.must);
