@@ -114,12 +114,16 @@ const ON_HIT = 0.7; // of a point of regeneration, since it stops when you do
 
 /** Below this, an elemental resistance is a hole that big hits get through. */
 export const RES_FLOOR = 30;
+/** The most resistance that counts, before anything raises it. */
+const CAP = 75;
 /** Resistance is worth most when you have least of it, and nothing past 75%,
  *  save a little because later acts lower it. Elemental points under the floor
- *  are worth far more, so a swap that opens a hole loses even if it adds life. */
+ *  are worth far more, so a swap that opens a hole loses even if it adds life.
+ *  Points just under the cap still count for more than a point of life: from 75%
+ *  to 51% almost doubles the damage that element does to you. */
 function resist(total: number, chaos = false): number {
   let v = 0, from = -60;
-  const steps = chaos ? [[40, 2], [60, 1.5], [75, 1], [135, 0.1]] : [[RES_FLOOR, 8], [40, 3], [60, 1.5], [75, 1], [135, 0.1]];
+  const steps = chaos ? [[40, 2], [60, 1.5], [75, 1], [135, 0.1]] : [[RES_FLOOR, 10], [60, 3], [75, 2.5], [135, 0.1]];
   for (const [to, each] of steps) {
     v += Math.max(0, Math.min(total, to) - from) * each;
     from = to;
@@ -648,6 +652,7 @@ export class Gear {
     for (const k of RES) {
       const after = without[k] + (next[k] ?? 0), before = t[k];
       if (after < before && after < RES_FLOOR) v.notes.push(`It would drop your ${LABEL[k]} to ${after}%.`);
+      else if (before >= CAP && after < CAP) v.notes.push(`It would take your ${LABEL[k]} off the cap: ${before}% to ${after}%.`);
     }
     if (item.rarity === "Unique") v.notes.push("Its special effects aren't scored, so read them yourself.");
     const enough = Math.max(8, slot === "weapon" ? 3 * DAMAGE : 0);

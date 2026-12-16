@@ -75,6 +75,15 @@ Deno.test("a swap that opens a resistance hole loses, even with more life", () =
   eq(g.judge(ring("+77 to maximum Life", "+21% to Cold Resistance"), null, null)!.is, "up");
 });
 
+Deno.test("a swap that takes a resistance off the cap says so, and loses", () => {
+  const g = fresh();
+  g.setTotals({ level: 44, fire: 95, cold: 78, lightning: 79 });
+  g.wear(ring("+27% to Cold Resistance", "+20% to Lightning Resistance", "+25 to maximum Mana", "Gain 9 Life per enemy killed"), "ring1", null, null);
+  g.wear(ring("+200 to maximum Life"), "ring2", null, null);
+  const v = g.judge(ring("+27% to Fire Resistance", "+44 to maximum Life", "+16% to Lightning Resistance", "+6 to Strength"), null, null)!;
+  eq([v.slot, v.is, v.notes], ["ring1", "down", ["It would take your cold resistance off the cap: 78% to 51%."]]);
+});
+
 Deno.test("accuracy and life gained on hit or kill count", () => {
   const g = fresh();
   g.wear(sword("30-60"), "weapon", null, null);
