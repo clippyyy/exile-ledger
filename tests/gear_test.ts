@@ -75,6 +75,19 @@ Deno.test("a swap that opens a resistance hole loses, even with more life", () =
   eq(g.judge(ring("+77 to maximum Life", "+21% to Cold Resistance"), null, null)!.is, "up");
 });
 
+Deno.test("accuracy and life gained on hit or kill count", () => {
+  const g = fresh();
+  g.wear(sword("30-60"), "weapon", null, null);
+  for (const s of ["ring1", "ring2"]) g.wear(ring("+10 to maximum Mana"), s, null, null);
+  const p = (...m: string[]) => g.judge(ring("+10 to maximum Mana", ...m), null, null)!.points;
+  for (const m of ["+150 to Accuracy Rating", "Gain 4 Life per Enemy Hit with Attacks", "Gain 11 Life per enemy killed"]) {
+    if (!(p(m) > 3)) throw new Error(`${m} should count`);
+  }
+  // Still less than real damage or life.
+  if (!(p("+150 to Accuracy Rating") < p("Adds 4 to 8 Physical Damage to Attacks"))) throw new Error("accuracy too high");
+  if (!(p("Gain 4 Life per Enemy Hit with Attacks") < p("+40 to maximum Life"))) throw new Error("life on hit too high");
+});
+
 Deno.test("rings are compared with the one they improve most", () => {
   const g = fresh();
   g.wear(ring("+40 to maximum Life"), "ring1", null, null);

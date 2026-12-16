@@ -38,7 +38,8 @@ const kind = (slot: SlotName) => slot.replace(/\d$/, "");
 
 type Stat =
   | "life" | "fire" | "cold" | "lightning" | "chaos" | "str" | "dex" | "int" | "speed" | "phys" | "ele"
-  | "haste" | "melee" | "lifePct" | "armour" | "evasion" | "shield" | "mana" | "spirit" | "leech" | "regen" | "rarity";
+  | "haste" | "melee" | "lifePct" | "armour" | "evasion" | "shield" | "mana" | "spirit" | "leech" | "regen" | "rarity"
+  | "accuracy" | "lifeHit" | "lifeKill";
 type Sums = Partial<Record<Stat, number>>;
 const RES = ["fire", "cold", "lightning"] as const;
 const ATTR = ["str", "dex", "int"] as const;
@@ -81,6 +82,10 @@ const MODS: [string, Sums][] = [
   ["# to maximum Energy Shield", { shield: 1 }],
   ["# Life Regeneration per second", { regen: 1 }],
   ["#% increased Rarity of Items found", { rarity: 1 }],
+  ["# to Accuracy Rating", { accuracy: 1 }],
+  ["Gain # Life per Enemy Hit with Attacks", { lifeHit: 1 }],
+  ["Grants # Life per Enemy Hit", { lifeHit: 1 }],
+  ["Gain # Life per enemy killed", { lifeKill: 1 }],
 ];
 
 /** Bases that only exist as a unique, so there is no plain one to find. */
@@ -92,13 +97,20 @@ const UNIQUE_ONLY = new Set([
 /** Points for one of each. Resistances and added damage depend on the rest of
  *  your character, so they are worked out below. */
 const WORTH: Sums = {
-  life: 1, str: 1.5, dex: 0.3, int: 0.1, speed: 10, mana: 0.2, spirit: 0.8, leech: 4, regen: 3, rarity: 0.5,
+  life: 1, str: 1.5, dex: 0.3, int: 0.1, speed: 10, mana: 0.2, spirit: 0.8, leech: 4, regen: 3, rarity: 0.5, lifeKill: 0.5,
 };
 /** One percent more damage. */
 const DAMAGE = 3.5;
 /** Elemental damage counts for less: the build's physical bonuses skip it. */
 const ELEMENTAL = 0.6;
 const MELEE_LEVEL = 8; // percent damage per skill level, roughly
+/** Attacks can miss, and monsters dodge more as they level, so a point of
+ *  accuracy is worth more damage early than late: 100 at level 40 is about 1.5%. */
+const ACCURACY = 0.6;
+/** Life gained per hit is like regeneration while you attack. Area attacks hit
+ *  several enemies, so count a little more than one hit per attack. */
+const HITS_PER_ATTACK = 1.5;
+const ON_HIT = 0.7; // of a point of regeneration, since it stops when you do
 
 /** Below this, an elemental resistance is a hole that big hits get through. */
 export const RES_FLOOR = 30;
@@ -176,7 +188,8 @@ const LABEL: Record<string, string> = {
   chaos: "chaos resistance", str: "Strength", dex: "Dexterity", int: "Intelligence", speed: "movement speed",
   phys: "added physical damage", ele: "added elemental damage", haste: "attack speed",
   melee: "level of melee skills", lifePct: "maximum life", armour: "armour", evasion: "evasion", shield: "energy shield", mana: "mana", spirit: "Spirit", leech: "life leech",
-  regen: "life regeneration", rarity: "item rarity",
+  regen: "life regeneration", rarity: "item rarity", accuracy: "accuracy", lifeHit: "life per hit",
+  lifeKill: "life per kill",
 };
 /** Trade site totals, which count built-in stats and runes as well. */
 const TOTAL: Record<string, string> = {
@@ -471,7 +484,8 @@ export class Gear {
     for (const k of RES) v += resist(without[k] + (sums[k] ?? 0)) - resist(without[k]);
     v += resist(without.chaos + (sums.chaos ?? 0), true) - resist(without.chaos, true);
     const damage = ((sums.phys ?? 0) + (sums.ele ?? 0) * ELEMENTAL) / this.#hit() * 100 + (sums.haste ?? 0) +
-      (sums.melee ?? 0) * MELEE_LEVEL;
+      (sums.melee ?? 0) * MELEE_LEVEL + (sums.accuracy ?? 0) * ACCURACY / Math.max(10, L);
+    v += (sums.lifeHit ?? 0) * (this.#state.worn.weapon?.props?.aps || 1.2) * HITS_PER_ATTACK * ON_HIT * WORTH.regen!;
     return v + damage * DAMAGE;
   }
   #without(item: Item | null | undefined): Totals {
@@ -506,7 +520,8 @@ export class Gear {
     if (prices && item.props.level <= this.totals.level + 2 && (on || v.is === "same" || v.is === "down")) {
       const a = this.#craft(item, v.slot, prices);
       const own = on ? null : this.#state.worn[v.slot], b = a && own ? this.#craft(own, v.slot, prices) : null;
-      if (a) v.craft = b && a.call !== "save" && per(b) <= per(a)
+      // Point to your own item when orbs do more there, whether or not this one is worth it alone.
+      if (a) v.craft = b && b.call !== "save" && per(b) <= per(a)
         ? { ...a, call: "save", better: { steps: b.steps, cost: b.cost, chance: b.chance } }
         : a;
       const room = a?.call === "save" && !v.craft?.better ? null : this.#room(item, v.slot);
