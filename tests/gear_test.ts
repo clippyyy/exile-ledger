@@ -381,3 +381,11 @@ Deno.test("the page is told how old the sheet is and what the next step does", (
   const s = g.view(null, null).sheet!;
   eq([s.penalty, s.shifted, s.swaps, s.next!.where, s.next!.res], [40, 0, 1, "late Act 5", { fire: 68, cold: 48, lightning: 63 }]);
 });
+
+Deno.test("notes: lost mana or recoup, and a dead mod a Forgemark could replace", () => {
+  const g = fresh();
+  g.wear(ring("+90 to maximum Mana", "+20% to Fire Resistance"), "ring1", null, null);
+  eq(g.judge(ring("+30 to maximum Life", "+20% to Fire Resistance"), null, null)!.notes.includes("It would cost you 90 maximum mana. Check that your skills don't run dry."), true);
+  const v = g.judge(ring("+60 to maximum Life", "+20% to Fire Resistance", "+20% to Cold Resistance", "11% increased Spell Damage"), null, null)!;
+  eq([v.is, v.notes.some((n) => n.startsWith("“11% increased Spell Damage” isn't scored for you. If you don't need it, a Forgemark"))], ["up", true]);
+});

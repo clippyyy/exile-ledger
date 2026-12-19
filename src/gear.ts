@@ -703,8 +703,22 @@ export class Gear {
       else v.notes.push(`It would lower your ${LABEL[k]}, already under the cap, from ${before}% to ${after}%.`);
     }
     if (item.rarity === "Unique") v.notes.push("Its special effects aren't scored, so read them yourself.");
+    // Melee skills in 1.0 cost a lot of mana, and the sheet doesn't tell us your pool.
+    const recoup = (i: Item) => i.mods.some((m) => /Recouped as Mana$/.test(m.text));
+    const mana = Math.round((next.mana ?? 0) - (now.mana ?? 0));
+    if (mana <= -40 || (recoup(worn) && !recoup(item))) {
+      v.notes.push(`It would cost you ${mana < 0 ? `${-mana} maximum mana` : ""}${mana < 0 && recoup(worn) && !recoup(item) ? " and " : ""}${recoup(worn) && !recoup(item) ? "your damage recouped as mana" : ""}. Check that your skills don't run dry.`);
+    }
     const enough = Math.max(8, slot === "weapon" ? 3 * DAMAGE : 0);
     v.is = v.points >= enough ? "up" : v.points <= -enough ? "down" : "same";
+    // A Forgemark turns each marked mod into a random fractured one, once per item.
+    // The plain ones are for item level 64 and below; Bloodvials take over from 65.
+    if (v.is !== "down" && item.rarity === "Rare" && !item.corrupted && (item.itemLevel ?? 99) <= 64 && !item.mods.some((m) => m.type === "fractured")) {
+      const dead = item.mods.filter((m) => m.type === "explicit" && !Object.keys(this.#mods.get(modKey(m.ids)) ?? {}).length);
+      if (dead.length && dead.length <= 2) {
+        v.notes.push(`${dead.map((m) => `“${m.text}”`).join(" and ")} ${dead.length > 1 ? "aren't" : "isn't"} scored for you. If you don't need ${dead.length > 1 ? "them" : "it"}, a Forgemark at the Reforging Bench turns ${dead.length > 1 ? "each" : "it"} into a random fractured mod (once per item).`);
+      }
+    }
     if (v.is !== "up" && !item.mods.some((m) => m.type === "rune") && versus(this.#plain(worn)) >= enough) {
       v.notes.push("Yours only wins because of its runes. With runes of its own, this one would be better.");
     }
