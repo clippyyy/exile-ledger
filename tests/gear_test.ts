@@ -157,8 +157,9 @@ Deno.test("only your own level-ups and the area are read from the log", () => {
   eq(readLine(at + "[INFO Client 316] : exile (Knight) is now level 28"), { name: "exile", level: 28 });
   eq(readLine(at + "[INFO Client 316] #bob: : exile (Knight) is now level 99"), null);
   eq(readLine(at + "[INFO Client 316] @From bob: hello"), null);
-  eq(readLine(at + '[DEBUG Client 316] Generating level 27 area "G2_7" with seed 1'), { act: 2, area: 27 });
-  eq(readLine(at + '[DEBUG Client 316] Generating level 32 area "HideoutShoreline" with seed 1'), { act: null, area: 32 });
+  eq(readLine(at + '[DEBUG Client 316] Generating level 27 area "G2_7" with seed 1'), { act: 2, area: 27, town: false });
+  eq(readLine(at + '[DEBUG Client 316] Generating level 60 area "G5_town" with seed 1'), { act: 5, area: 60, town: true });
+  eq(readLine(at + '[DEBUG Client 316] Generating level 32 area "HideoutShoreline" with seed 1'), { act: null, area: 32, town: false });
   const g = fresh();
   eq(g.seen({ name: "friend", level: 40 }), false);
   eq([g.seen({ name: "exile", level: 29 }), g.totals.level], [true, 29]);
@@ -321,6 +322,7 @@ Deno.test("crafting: orbs go to your own gloves when they do more there", () => 
   eq(v.blocked, ["needs level 33"]);
   eq(v.notes, [
     "It needs 42 Dexterity and you'd have 38 before putting it on. Its own +10 may not count towards that.",
+    "It would lower your fire resistance, already under the cap, from 55% to 46%.",
     "Its prefixes are full, so orbs can't add life or physical damage.",
   ]);
   const own = g.judge(mine, null, null, PRICES)!;
@@ -342,4 +344,40 @@ Deno.test("any weapon can be your first, and none is assumed", () => {
 Deno.test("your level follows the log only for the character you named", () => {
   const g = fresh();
   eq([g.seen({ name: "friend", level: 50 }), g.seen({ name: "exile", level: 29 }), g.totals.level], [false, true, 29]);
+});
+
+Deno.test("penalty: the sheet follows each step, and towns don't count", () => {
+  const g = fresh();
+  g.seen({ act: 5, area: 56 });
+  g.setTotals({ fire: 78, cold: 58, lightning: 73 });
+  eq([g.totals.cold, g.penaltyNow], [58, 40]);
+  g.seen({ act: 5, area: 60, town: true });
+  eq(g.totals.cold, 58);
+  g.seen({ act: 5, area: 61 });
+  eq([g.totals.cold, g.totals.fire, g.totals.chaos], [48, 68, 4]);
+  g.seen({ act: 99, area: 65 });
+  eq(g.totals.cold, 38);
+  g.setTotals({ fire: 60, cold: 40, lightning: 55 });
+  eq(g.totals.cold, 40);
+});
+
+Deno.test("a swap that lowers a resistance already under the cap says so", () => {
+  const g = fresh();
+  g.wear(ring("+20% to Cold Resistance", "+20 to maximum Life"), "ring1", null, null);
+  const v = g.judge(ring("+40 to maximum Life"), null, null)!;
+  eq(v.notes.some((n) => n.includes("cold resistance, already under the cap, from 38% to 18%") || n.includes("drop your cold resistance to 18%")), true);
+  const g2 = fresh();
+  g2.setTotals({ cold: 58 });
+  g2.wear(ring("+13% to Cold Resistance"), "ring1", null, null);
+  eq(g2.judge(ring("+15 to maximum Life"), null, null)!.notes.includes("It would lower your cold resistance, already under the cap, from 58% to 45%."), true);
+});
+
+Deno.test("the page is told how old the sheet is and what the next step does", () => {
+  const g = fresh();
+  g.seen({ act: 5, area: 56 });
+  g.setTotals({ fire: 78, cold: 58, lightning: 73 });
+  g.wear(ring("+10 to maximum Life"), "ring1", null, null);
+  g.wear(ring("+12 to maximum Life"), "ring1", null, null);
+  const s = g.view(null, null).sheet!;
+  eq([s.penalty, s.shifted, s.swaps, s.next!.where, s.next!.res], [40, 0, 1, "late Act 5", { fire: 68, cold: 48, lightning: 63 }]);
 });

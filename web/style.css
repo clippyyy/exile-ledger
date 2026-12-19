@@ -173,6 +173,8 @@ summary:hover { color: var(--ink); }
 #gear-note form label { display: grid; gap: 4px; font-size: 13px; }
 #gear-note form input { width: 74px; }
 #gear-note form .who { flex-basis: 100%; } #gear-note form .who input { width: min(260px, 100%); }
+#gear-note p { margin: 0; } #gear-note p + p { margin-top: 6px; }
+#gear-note form .hint { flex-basis: 100%; margin: 0; }
 #filter h2 { margin-bottom: 10px; } #filter p + p, #filter .row { margin-top: 12px; }
 #filter input { width: 64px; margin: 0 4px; }
 .key + p { margin-top: 10px; }

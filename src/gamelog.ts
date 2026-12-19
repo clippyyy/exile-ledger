@@ -9,6 +9,8 @@ export interface Seen {
   level?: number;
   act?: number | null;
   area?: number;
+  /** towns sit at a level of their own, so they don't set the penalty */
+  town?: boolean;
 }
 export function readLine(line: string): Seen | null {
   let m = line.match(LEVEL);
@@ -17,7 +19,7 @@ export function readLine(line: string): Seen | null {
   if (!m) return null;
   // "G2_7" is act 2. Side areas and hideouts don't say which act they're in.
   const act = /^Map/.test(m[2]) ? 99 : Number(m[2].match(/^G(\d)_/)?.[1]) || null;
-  return { act, area: Number(m[1]) };
+  return { act, area: Number(m[1]), town: /_town$/i.test(m[2]) };
 }
 
 /** Calls `on` for each event, oldest first, then keeps watching. */

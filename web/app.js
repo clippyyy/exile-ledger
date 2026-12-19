@@ -435,6 +435,17 @@ const setBudget = (n) => Number.isFinite(n) && n > 0 ? localStorage.setItem("bud
 
 const SHEET = [["level", "Level"], ["fire", "Fire"], ["cold", "Cold"], ["lightning", "Lightning"], ["chaos", "Chaos"], ["str", "Str"], ["dex", "Dex"], ["int", "Int"]];
 let editing = false;
+/** What the page knows about how current your sheet is, and what's coming. */
+function sheetNotes(sh) {
+  if (!sh) return [];
+  const out = [];
+  if (sh.shifted > 0) out.push(`Resistances shown ${sh.shifted}% lower than your sheet: the penalty went up since you entered it.`);
+  else if (sh.shifted < 0) out.push(`Resistances shown ${-sh.shifted}% higher than your sheet: this area has a smaller penalty.`);
+  if (sh.swaps >= 3) out.push(`Your sheet is ${sh.swaps} swaps old. Enter it again (Edit stats) so resistances stay right.`);
+  const low = sh.next && Object.entries(sh.next.res).filter(([, v]) => v < 75);
+  if (low?.length) out.push(`In ${sh.next.where} the penalty becomes −${sh.next.penalty}%: ${low.map(([k, v]) => `${k} ${v}%`).join(", ")}.`);
+  return out;
+}
 function gearPanel() {
   const g = state.gear, t = g.totals;
   const stat = (name, n) => el("span", {}, `${name} `, el("b", {}, String(n)), " ");
@@ -462,11 +473,14 @@ function gearPanel() {
       editing = false;
       document.activeElement?.blur();
       if (!(await change({ do: "totals", value }))) editing = true;
-    } }, SHEET.map(([, label], i) => el("label", {}, label, boxes[i])),
+    } }, el("p", { class: "hint" }, "For resistances, enter the number in brackets on your character sheet: 75% (78%) is 78."),
+      SHEET.map(([, label], i) => el("label", {}, label, boxes[i])),
       state.filter && el("label", { class: "who" }, "Character name, so your level updates by itself", who), el("button", { class: "main" }, "Save")));
   } else {
-    $("gear-note").replaceChildren(...(g.known < g.slots.length
-      ? [`${g.known} of ${g.slots.length} slots known. In game, hover over each piece you're wearing, press Ctrl+C, then click “Wearing it”.`] : []));
+    $("gear-note").replaceChildren(...[
+      g.known < g.slots.length && `${g.known} of ${g.slots.length} slots known. In game, hover over each piece you're wearing, press Ctrl+C, then click “Wearing it”.`,
+      ...sheetNotes(g.sheet),
+    ].filter(Boolean).map((t) => el("p", {}, t)));
   }
   // The slots to upgrade next come first, with the most to gain in front.
   $("found").replaceChildren(...[...g.slots, ...g.flasks ?? []].map(found).filter(Boolean));

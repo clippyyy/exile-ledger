@@ -123,20 +123,33 @@ const EVASION = 0.7, SHIELD = 0.4;
 export const RES_FLOOR = 30;
 /** The most resistance that counts, before anything raises it. */
 const CAP = 75;
-/** Resistance is worth most when you have least of it, and nothing past 75%,
- *  save a little because later acts lower it. Elemental points under the floor
+/** Resistance is worth most when you have least of it. Past 75% the first
+ *  10 points still count, since the next act's penalty takes exactly that much;
+ *  after that, a little. Elemental points under the floor
  *  are worth far more, so a swap that opens a hole loses even if it adds life.
  *  Points just under the cap still count for more than a point of life: from 75%
  *  to 51% almost doubles the damage that element does to you. */
 function resist(total: number, chaos = false): number {
   let v = 0, from = -60;
-  const steps = chaos ? [[40, 2], [60, 1.5], [75, 1], [135, 0.1]] : [[RES_FLOOR, 10], [60, 3], [75, 2.5], [135, 0.1]];
+  const steps = chaos ? [[40, 2], [60, 1.5], [75, 1], [135, 0.1]] : [[RES_FLOOR, 10], [60, 3], [75, 2.5], [85, 1], [135, 0.1]];
   for (const [to, each] of steps) {
     v += Math.max(0, Math.min(total, to) - from) * each;
     from = to;
   }
   return chaos ? v * 0.35 : v;
 }
+
+/** The campaign's resistance penalty in 1.0: 10 points an act from Act 2, a
+ *  second step late in Act 5 (area level 60 and up), 60 in maps (65 and up). Chaos is spared.
+ *  Community guides agree on these; GGG's notes don't list them. */
+export function penalty(act: number | null, zone: number | null): number | null {
+  if (act === null) return null;
+  if (act >= 99 || (zone ?? 0) >= 65) return 60;
+  if (act >= 6 || (zone ?? 0) >= 60) return 50;
+  if (act === 5) return zone !== null && zone >= 60 ? 50 : 40;
+  return Math.max(0, (act - 1) * 10);
+}
+const PENALTY_STEPS = [0, 10, 20, 30, 40, 50, 60];
 
 export interface Totals {
   name: string;
@@ -158,6 +171,12 @@ interface Saved {
   gems: string[];
   act: number | null;
   area: number | null;
+  /** level of the last act or map area, leaving out towns and hideouts */
+  zone?: number | null;
+  /** the penalty when the sheet's resistances were entered */
+  sheetPenalty?: number | null;
+  /** swaps since then, which the sheet's numbers only follow by sums */
+  sheetSwaps?: number;
 }
 
 export interface Verdict {
@@ -250,8 +269,19 @@ export class Gear {
     );
   }
 
+  /** Your sheet, with resistances moved for any penalty step since you entered it. */
   get totals(): Totals {
-    return this.#state.totals ?? EMPTY;
+    const t = this.#state.totals;
+    if (!t) return EMPTY;
+    const d = this.#shift();
+    return d ? { ...t, fire: t.fire - d, cold: t.cold - d, lightning: t.lightning - d } : t;
+  }
+  get penaltyNow(): number | null {
+    return penalty(this.#state.act, this.#state.zone ?? null);
+  }
+  #shift(): number {
+    const was = this.#state.sheetPenalty ?? null, now = this.penaltyNow;
+    return was === null || now === null ? 0 : now - was;
   }
   get act() {
     return this.#state.act;
@@ -263,7 +293,7 @@ export class Gear {
   // --- changes --------------------------------------------------------------
   setTotals(raw: unknown): boolean {
     if (!raw || typeof raw !== "object") return false;
-    const next: Totals = { ...this.totals };
+    const next: Totals = { ...(this.#state.totals ?? EMPTY) };
     for (const [k, v] of Object.entries(raw)) {
       if (k === "name" && typeof v === "string") next.name = v.trim().slice(0, 40);
       else if (Object.hasOwn(EMPTY, k) && k !== "name") {
@@ -272,12 +302,16 @@ export class Gear {
       } else return false;
     }
     if (next.level < 1 || next.level > 100) return false;
+    if (["fire", "cold", "lightning"].some((k) => Object.hasOwn(raw, k))) {
+      this.#state.sheetPenalty = this.penaltyNow;
+      this.#state.sheetSwaps = 0;
+    }
     this.#state.totals = next;
     this.#save();
     return true;
   }
   /** From the game's log. True if anything changed. */
-  seen(e: { name?: string; level?: number; act?: number | null; area?: number }): boolean {
+  seen(e: { name?: string; level?: number; act?: number | null; area?: number; town?: boolean }): boolean {
     const s = this.#state;
     if (e.level !== undefined) {
       if (!s.totals || e.name !== s.totals.name || e.level === s.totals.level) return false;
@@ -287,6 +321,7 @@ export class Gear {
       if (act === s.act && e.area === s.area) return false;
       s.act = act;
       s.area = e.area ?? null;
+      if (e.act && !e.town) s.zone = e.area ?? null;
     }
     this.#save();
     return true;
@@ -309,6 +344,7 @@ export class Gear {
       for (const k of [...RES, "chaos", ...ATTR] as const) {
         s.totals[k] = Math.round(s.totals[k] + (b[k] ?? 0) - (a[k] ?? 0));
       }
+      s.sheetSwaps = (s.sheetSwaps ?? 0) + 1;
     }
     s.worn[at] = structuredClone(item);
     this.#save();
@@ -661,8 +697,10 @@ export class Gear {
     }
     for (const k of RES) {
       const after = without[k] + (next[k] ?? 0), before = t[k];
-      if (after < before && after < RES_FLOOR) v.notes.push(`It would drop your ${LABEL[k]} to ${after}%.`);
-      else if (before >= CAP && after < CAP) v.notes.push(`It would take your ${LABEL[k]} off the cap: ${before}% to ${after}%.`);
+      if (after >= before || after >= CAP) continue;
+      if (before >= CAP) v.notes.push(`It would take your ${LABEL[k]} off the cap: ${before}% to ${after}%.`);
+      else if (after < RES_FLOOR) v.notes.push(`It would drop your ${LABEL[k]} to ${after}%.`);
+      else v.notes.push(`It would lower your ${LABEL[k]}, already under the cap, from ${before}% to ${after}%.`);
     }
     if (item.rarity === "Unique") v.notes.push("Its special effects aren't scored, so read them yourself.");
     const enough = Math.max(8, slot === "weapon" ? 3 * DAMAGE : 0);
@@ -812,7 +850,8 @@ export class Gear {
     });
     const st = stage === null ? null : build?.stages[stage];
     return {
-      totals: this.#state.totals,
+      totals: this.#state.totals && this.totals,
+      sheet: this.#sheet(),
       act: this.#state.act,
       stage,
       known,
@@ -824,6 +863,22 @@ export class Gear {
           name, level: g.level, supports: g.supports, have: this.#state.gems.includes(name),
         }))
         : [],
+    };
+  }
+  /** How far to trust the sheet, and what the next penalty step does to it. */
+  #sheet() {
+    if (!this.#state.totals) return null;
+    const now = this.penaltyNow, t = this.totals, act = this.#state.act;
+    const step = now === null ? null : PENALTY_STEPS.find((p) => p > now) ?? null;
+    const where = act === null || step === null ? null : step === 60 ? "maps" : act === 5 && now === 40 ? "late Act 5" : `Act ${act + 1}`;
+    return {
+      penalty: now,
+      shifted: this.#shift(),
+      swaps: this.#state.sheetSwaps ?? 0,
+      next: step === null || now === null || !where ? null : {
+        where, penalty: step,
+        res: Object.fromEntries(RES.map((k) => [k, Math.min(CAP, t[k] - (step - now))])),
+      },
     };
   }
   /** Slots the filter should shout about. A guess until we know most of your gear. */
