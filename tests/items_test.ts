@@ -3,7 +3,7 @@ import { buildPrices, CHAOS, DIVINE, EXALTED } from "../src/exchange.ts";
 import { matchBuild, readBuild } from "../src/build.ts";
 import { parseUniques } from "../src/uniques.ts";
 // @ts-types="./trade.d.ts"
-import { tradeUrl } from "../web/trade.js";
+import { targetUrl, tradeUrl } from "../web/trade.js";
 
 const root = new URL("../", import.meta.url);
 const load = (f: string) => JSON.parse(Deno.readTextFileSync(new URL(f, root)));
@@ -401,4 +401,11 @@ Gain 9 Mana per enemy killed`);
   // A matched mod pair is a real match, not base only.
   const sword = slot("Weapon1", "Bastard Sword\n1. 40% increased Physical Damage\n2. Adds 10 to 20 Physical Damage");
   eq(matchBuild(gear1("Two Hand Swords", "Bastard Sword", ["60% increased Physical Damage", "Adds 9 to 18 Physical Damage"]), sword, null)?.baseOnly, undefined);
+});
+
+Deno.test("a budget counts every currency, not only items priced in exalted", () => {
+  const price = (budget?: number) =>
+    JSON.parse(new URL(targetUrl({ category: "accessory.amulet", level: 66, mods: [] }, "Standard", budget)).searchParams.get("q")!).query.filters.trade_filters;
+  eq(price(40), { filters: { price: { max: 40 } } });
+  eq(price(), undefined);
 });
