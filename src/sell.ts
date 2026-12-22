@@ -548,8 +548,9 @@ export async function check(
   now = Date.now(),
 ): Promise<SellResult> {
   const base = { at: now, grade: ap.grade, why: ap.why, notes: [] as string[] };
-  const room = market.room();
-  let plan = Math.min(3, room.searches - (ap.grade ? RESERVE : RESERVE_TRASH));
+  const keep = ap.grade ? RESERVE : RESERVE_TRASH;
+  const room = market.room(keep);
+  let plan = Math.min(3, room.searches);
   if (!ap.grade) plan = Math.min(plan, 1);
   if (plan < 1 || room.fetches < 2) {
     return { ...base, state: "busy", link: searchLink(league, buildQuery(item, ap, 0)), wait: Math.max(room.wait, 30),
@@ -559,7 +560,7 @@ export async function check(
   let last: { step: number; body: unknown; id: string; total: number; result: string[] } | null = null, step = 0, error = "";
   while (searches.length < plan) {
     // Searches made in the browser meanwhile, or the server's own count, can shrink the room.
-    if (searches.length && market.room().searches <= (ap.grade ? RESERVE : RESERVE_TRASH)) break;
+    if (searches.length && market.room(keep).searches < 1) break;
     const body = buildQuery(item, ap, step);
     try {
       const a = await market.search(league, body);

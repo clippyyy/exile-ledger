@@ -20,8 +20,8 @@ export interface SearchAnswer {
 
 /** What a price check needs from the trade site, so tests can stand in for it. */
 export interface Market {
-  /** searches and fetches that could go now without filling a limit window */
-  room(): { searches: number; fetches: number; wait: number };
+  /** searches (holding `keep` back) and fetches that could go now without filling a limit window */
+  room(keep?: number): { searches: number; fetches: number; wait: number };
   search(league: string, body: unknown): Promise<SearchAnswer>;
   // deno-lint-ignore no-explicit-any
   fetch(ids: string[], query: string): Promise<any[]>;
@@ -37,10 +37,10 @@ export class Trade implements Market {
 
   constructor(private dir: string) {}
 
-  room() {
+  room(keep = 0) {
     const paused = Math.max(pausedFor("trade-search"), pausedFor("trade-fetch"));
     return {
-      searches: paused ? 0 : this.searches.room(),
+      searches: paused ? 0 : this.searches.room(keep),
       fetches: paused ? 0 : this.fetches.room(),
       wait: Math.max(paused, Math.ceil(Math.max(this.searches.waitMs(), this.fetches.waitMs()) / 1000)),
     };

@@ -136,10 +136,11 @@ export class Pacer {
     return Math.max(ours, (s.hits[i] ?? 0) + this.#sent.filter((x) => x > s.at).length);
   }
 
-  /** How many requests could go now without filling any window. */
-  room(): number {
+  /** How many requests could go now without filling any window, holding `keep` back. A window too
+   *  small to spare that many (5 per 10 s) isn't held back: it frees up again in seconds. */
+  room(keep = 0): number {
     const t = this.now();
-    return Math.max(0, Math.min(...this.#rules.map(([max], i) => max - this.#used(i, t))));
+    return Math.max(0, Math.min(...this.#rules.map(([max], i) => max - this.#used(i, t) - (max > keep ? keep : 0))));
   }
 
   /** Milliseconds until one more request fits in every window. A guess when the server's count is

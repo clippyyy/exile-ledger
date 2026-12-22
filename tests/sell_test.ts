@@ -227,7 +227,7 @@ Deno.test("scores: the same sum for the item and each listing", () => {
 function market(totals: number[], room = { searches: 30, fetches: 50, wait: 0 }) {
   const asked: unknown[] = [], fetched: string[][] = [];
   const m: Market = {
-    room: () => room,
+    room: (keep = 0) => ({ ...room, searches: Math.max(0, room.searches - keep) }),
     search: (_league: string, body: unknown): Promise<SearchAnswer> => {
       asked.push(body);
       const total = totals[asked.length - 1] ?? 0;
@@ -368,6 +368,15 @@ Deno.test("Seller: two quick copies of one item search once; checks of two items
   const ctx = { forYou: false, league: "Standard", ...rates };
   await Promise.all([seller.consider("a", item, ctx), seller.consider("a", item, ctx), seller.consider("b", item, ctx)]);
   eq([asked.length, most], [2, 1]);
+});
+
+Deno.test("Pacer: holding searches back never shuts a window smaller than the reserve", () => {
+  let t = 0;
+  const p = new Pacer("5:10:60,15:60:300", () => t);
+  eq([p.room(2), p.room(6)], [3, 5]); // not 5 - 6: an unpromising item could never be searched
+  for (let i = 0; i < 9; i++) p.sent();
+  t = 11_000;
+  eq([p.room(), p.room(6)], [5, 0]); // 9 of 15 this minute: the last 6 are kept
 });
 
 Deno.test("Pacer: every rule in the answer counts", () => {
