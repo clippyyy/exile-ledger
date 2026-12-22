@@ -45,12 +45,13 @@ if [[ -d "$docs" && "$docs" != *,* ]]; then
   write+=",$docs/ExileLedger.filter,$docs/ExileLedger.filter.tmp"
 else docs=""; fi
 
-# The server may read this folder, use its data folder, and reach two sites.
+# The server may read this folder, use its data folder, and reach three sites
+# (the trade site only when you copy a rare).
 # From the game it reads the log and your loot filter. It writes one filter,
 # once you ask for it.
 # It cannot run programs, read other files or see environment variables.
 DENO_NO_UPDATE_CHECK=1 "$deno" run --no-prompt --no-remote --no-npm --no-config \
-  --allow-net="127.0.0.1:$port,web.poecdn.com:443,poe.ninja:443" \
+  --allow-net="127.0.0.1:$port,web.poecdn.com:443,poe.ninja:443,www.pathofexile.com:443" \
   --allow-read="$read" --allow-write="$write" \
   "$app/src/server.ts" "$data" "$port" "$log" "$docs" &
 server=$!

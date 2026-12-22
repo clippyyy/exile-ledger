@@ -10,6 +10,14 @@ export interface Mod {
   value: number | null;
   /** a "reduced" mod, where a lower number is better */
   low?: true;
+  /** From a detailed copy, or worked out from the mod tables: */
+  affix?: "prefix" | "suffix";
+  /** 1 is the best tier */
+  tier?: number;
+  /** the rolled tier's range, in the same terms as value */
+  range?: [number, number];
+  /** mods that share a number come from one hybrid affix */
+  group?: number;
 }
 
 /** What the game prints above the mods, with quality and local mods included. */
@@ -101,7 +109,8 @@ const CLASSES: Record<string, [string, string]> = {
 const SUFFIXES = ["implicit", "enchant", "rune", "fractured", "desecrated", "crafted"];
 const NUMBER = /[+-]?\d+(?:\.\d+)?/g;
 
-function cleanLine(raw: string): { text: string; type: string | null } {
+type Range = [number, number] | null;
+function cleanLine(raw: string): { text: string; type: string | null; ranges: Range[] } {
   let text = raw.trim().replace(/ — Unscalable Value$/, "");
   let type: string | null = null;
   // Plain copies mark some mods with a trailing "(rune)" and similar.
@@ -110,24 +119,34 @@ function cleanLine(raw: string): { text: string; type: string | null } {
     else if (m[1] !== "augmented") break;
     text = text.slice(0, m.index);
   }
-  // Detailed copies show the roll range: "27(20-30)% increased ..."
+  // Detailed copies show the roll range: "27(20-30)% increased ...". Keep one
+  // range for each number left in the text, in order.
+  const ranges: Range[] = [];
+  for (const m of text.matchAll(/[+-]?\d+(?:\.\d+)?(?:\((-?[\d.]+)(?:-(-?[\d.]+))?\))?/g)) {
+    if (m[1] === undefined) ranges.push(null);
+    else {
+      const a = Number(m[1]), b = Number(m[2] ?? m[1]);
+      ranges.push([Math.min(a, b), Math.max(a, b)]);
+    }
+  }
   text = text.replace(/(\d)\(-?[\d.]+(?:--?[\d.]+)?\)/g, "$1");
-  return { text, type };
+  return { text, type, ranges };
 }
 
 /** Find the stat whose template fits; literal numbers in templates are allowed. */
-function matchStat(text: string, table: StatTable, group: string, kind: string) {
+function matchStat(text: string, table: StatTable, group: string, kind: string, ranges: Range[] = []) {
   const nums = [...text.matchAll(NUMBER)].slice(0, 5);
   const masks = Array.from({ length: 1 << nums.length }, (_, i) => i)
     .sort((a, b) => bits(b) - bits(a));
   for (const mask of masks) {
     let out = "", at = 0;
-    const values: number[] = [];
+    const values: number[] = [], spans: Range[] = [];
     nums.forEach((m, i) => {
       if (!(mask & (1 << i))) return;
       out += text.slice(at, m.index) + "#";
       at = m.index! + m[0].length;
       values.push(Number(m[0]));
+      spans.push(ranges[i] ?? null);
     });
     out += text.slice(at);
     if (!Object.hasOwn(table, out)) continue;
@@ -140,7 +159,14 @@ function matchStat(text: string, table: StatTable, group: string, kind: string) 
       ? values.slice(0, 2).reduce((a, b) => a + b, 0) / Math.min(values.length, 2)
       : v.v ?? null;
     if (value !== null && v.n) value = -value;
-    return { variant: v, value };
+    // The tier's range, averaged the same way.
+    let range: Range = null;
+    const used = spans.slice(0, 2);
+    if (value !== null && used.length && used.every(Boolean)) {
+      const avg = (k: 0 | 1) => used.reduce((t, r) => t + r![k], 0) / used.length;
+      range = v.n ? [-avg(1), -avg(0)] : [avg(0), avg(1)];
+    }
+    return { variant: v, value, range };
   }
   return null;
 }
@@ -227,15 +253,25 @@ export function parseItem(raw: string, stats: StatTable, equipment: string[]): I
   const [category, group] = Object.hasOwn(CLASSES, itemClass) ? CLASSES[itemClass] : [null, ""];
 
   const mods: Mod[] = [];
+  let groups = 0;
   if (category && identified && ["Normal", "Magic", "Rare", "Unique"].includes(rarity)) {
     for (const lines of sections.slice(1)) {
       if (NOT_MODS.test(lines[0] ?? "")) continue;
       let type = "explicit";
+      let head: Pick<Mod, "affix" | "tier" | "group"> = {};
       for (let i = 0; i < lines.length && mods.length < 30; i++) {
         const header = lines[i].match(/^\{ (.*) \}$/);
         if (header) {
           // The quoted affix name can hold any word: "Enchanter's", "of Runes".
           const h = header[1].replace(/"[^"]*"/g, "").toLowerCase();
+          // "{ Prefix Modifier "Shocking" (Tier: 4) — Damage, ... }"
+          const kindOf = h.split("—")[0];
+          const tier = Number(h.match(/\(tier: (\d+)\)/)?.[1]) || undefined;
+          head = {
+            ...(/\bprefix\b/.test(kindOf) ? { affix: "prefix" as const } : /\bsuffix\b/.test(kindOf) ? { affix: "suffix" as const } : {}),
+            ...(tier ? { tier } : {}),
+            group: ++groups,
+          };
           type = h.includes("implicit")
             ? "implicit"
             : h.includes("enhancement")
@@ -244,11 +280,12 @@ export function parseItem(raw: string, stats: StatTable, equipment: string[]): I
           continue;
         }
         const one = cleanLine(lines[i]);
-        let found = matchStat(one.text, stats, group, kind);
+        let found = matchStat(one.text, stats, group, kind, one.ranges);
         let text = one.text;
         if (!found && i + 1 < lines.length) {
-          const two = `${one.text}\n${cleanLine(lines[i + 1]).text}`;
-          found = matchStat(two, stats, group, kind);
+          const next = cleanLine(lines[i + 1]);
+          const two = `${one.text}\n${next.text}`;
+          found = matchStat(two, stats, group, kind, [...one.ranges, ...next.ranges]);
           if (found) {
             text = two.replace("\n", " ");
             i++;
@@ -264,6 +301,8 @@ export function parseItem(raw: string, stats: StatTable, equipment: string[]): I
             ids,
             value: found.value,
             ...(found.variant.n ? { low: true as const } : {}),
+            ...head,
+            ...(found.range ? { range: found.range } : {}),
           });
         }
       }

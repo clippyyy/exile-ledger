@@ -30,33 +30,132 @@ export function rateLimitWait(headers: Headers): number {
   return Math.min(wait, 86400);
 }
 
-async function request(url: string, headers: Record<string, string> = {}): Promise<Response> {
-  const host = new URL(url).host;
-  const wait = (pausedUntil.get(host) ?? 0) - Date.now();
+export interface RequestOptions {
+  method?: "GET" | "POST";
+  /** JSON text, sent with a JSON content type */
+  body?: string;
+  headers?: Record<string, string>;
+  /** Pauses are kept per bucket. GGG limits trade searches and fetches under separate policies on
+   *  one host, so a full search window mustn't stop fetches. Defaults to the host. */
+  bucket?: string;
+  /** Told of every answer's headers, so it can keep count of the limit windows. */
+  pacer?: Pacer;
+}
+
+/** Seconds left on a pause in this bucket, or 0. */
+export function pausedFor(bucket: string): number {
+  return Math.max(0, Math.ceil(((pausedUntil.get(bucket) ?? 0) - Date.now()) / 1000));
+}
+
+async function request(url: string, opts: RequestOptions = {}): Promise<Response> {
+  const bucket = opts.bucket ?? new URL(url).host;
+  const wait = (pausedUntil.get(bucket) ?? 0) - Date.now();
   if (wait > 0) throw new Error(`paused for ${Math.ceil(wait / 1000)}s after a rate limit`);
+  opts.pacer?.sent();
   const r = await fetch(url, {
-    headers: { "user-agent": USER_AGENT, accept: "application/json", ...headers },
+    method: opts.method ?? "GET",
+    headers: {
+      "user-agent": USER_AGENT,
+      accept: "application/json",
+      ...(opts.body !== undefined ? { "content-type": "application/json" } : {}),
+      ...opts.headers,
+    },
+    ...(opts.body !== undefined ? { body: opts.body } : {}),
     redirect: "error",
     signal: AbortSignal.timeout(30_000),
   });
+  opts.pacer?.learn(r.headers);
   // Stop before a limit is passed, not only after a refusal (GGG's feed sends these headers only
   // if it rate-limits; today's CDN answers carry none, so this is a safeguard).
   const hold = rateLimitWait(r.headers);
   if (hold > 0) {
-    pausedUntil.set(host, Math.max(pausedUntil.get(host) ?? 0, Date.now() + hold * 1000));
+    pausedUntil.set(bucket, Math.max(pausedUntil.get(bucket) ?? 0, Date.now() + hold * 1000));
   }
   if (r.status === 429 || r.status === 403 || r.status >= 500) {
     await r.body?.cancel();
     const s = Number(r.headers.get("retry-after"));
     const until = Date.now() + Math.min(Math.max(s || 300, 60), 86400) * 1000;
-    pausedUntil.set(host, Math.max(pausedUntil.get(host) ?? 0, until)); // never cut a longer pause short
+    pausedUntil.set(bucket, Math.max(pausedUntil.get(bucket) ?? 0, until)); // never cut a longer pause short
     throw new Error(`HTTP ${r.status}, backing off`);
   }
   if (!r.ok && r.status !== 304) {
-    await r.body?.cancel();
-    throw new Error(`HTTP ${r.status}`);
+    // The trade site says why it refused a search ("Query is too complex").
+    const why = await body(r).then((t) => JSON.parse(t)?.error?.message).catch(() => null);
+    throw new Error(`HTTP ${r.status}${typeof why === "string" ? `: ${why.split("\n")[0].slice(0, 120)}` : ""}`);
   }
   return r;
+}
+
+/** Counts requests in each of GGG's limit windows ("max:period:penalty", as sent in
+ *  X-Rate-Limit-<rule>), so a burst stops short of a limit instead of earning a lockout. It starts
+ *  from the limits we expect and takes the real ones, and the server's own counts, from each answer.
+ *  The server's counts matter: trade searches made in the browser share the same limits. */
+export class Pacer {
+  #rules: [number, number][];
+  #sent: number[] = [];
+  /** the server's hit counts per window, and when it sent them */
+  #server: { at: number; hits: number[] } | null = null;
+
+  constructor(rules: string, private now: () => number = Date.now) {
+    this.#rules = Pacer.parse(rules);
+  }
+  static parse(rules: string): [number, number][] {
+    return rules.split(",").map((r) => r.split(":").map(Number)).filter((r) => r[0] > 0 && r[1] > 0)
+      .map((r) => [r[0], r[1]]);
+  }
+
+  sent() {
+    const t = this.now();
+    this.#sent.push(t);
+    const longest = Math.max(...this.#rules.map((r) => r[1]), 1) * 1000;
+    this.#sent = this.#sent.filter((x) => t - x < longest);
+  }
+
+  /** Every rule the answer names counts (an "Ip" rule and, say, a "client" one): the strictest wins. */
+  learn(headers: Headers) {
+    const rules: [number, number][] = [], hits: number[] = [];
+    for (const rule of (headers.get("x-rate-limit-rules") ?? "").split(",").map((r) => r.trim()).filter(Boolean)) {
+      const r = Pacer.parse(headers.get(`x-rate-limit-${rule}`) ?? "");
+      const h = (headers.get(`x-rate-limit-${rule}-state`) ?? "").split(",").map((s) => Number(s.split(":")[0]) || 0);
+      if (!r.length || r.length !== h.length) return;
+      rules.push(...r);
+      hits.push(...h);
+    }
+    if (rules.length) {
+      this.#rules = rules;
+      this.#server = { at: this.now(), hits };
+    }
+  }
+
+  /** Requests used in window i: our own, or the server's count plus ours since, if higher. */
+  #used(i: number, t: number): number {
+    const period = this.#rules[i][1] * 1000;
+    const ours = this.#sent.filter((x) => t - x < period).length;
+    const s = this.#server;
+    if (!s || t - s.at >= period) return ours;
+    return Math.max(ours, (s.hits[i] ?? 0) + this.#sent.filter((x) => x > s.at).length);
+  }
+
+  /** How many requests could go now without filling any window. */
+  room(): number {
+    const t = this.now();
+    return Math.max(0, Math.min(...this.#rules.map(([max], i) => max - this.#used(i, t))));
+  }
+
+  /** Milliseconds until one more request fits in every window. A guess when the server's count is
+   *  higher than ours: it waits for that window to pass. */
+  waitMs(): number {
+    const t = this.now();
+    let wait = 0;
+    this.#rules.forEach(([max, period], i) => {
+      if (this.#used(i, t) < max) return;
+      const p = period * 1000, ours = this.#sent.filter((x) => t - x < p).sort((a, b) => a - b);
+      const s = this.#server;
+      const free = ours.length >= max ? ours[ours.length - max] + p : (s ? s.at + p : t);
+      wait = Math.max(wait, free - t);
+    });
+    return Math.max(0, wait);
+  }
 }
 
 /** A short reason fit for the page; parser and socket errors are noise there. */
@@ -78,8 +177,8 @@ async function body(r: Response): Promise<string> {
 }
 
 // deno-lint-ignore no-explicit-any
-export async function fetchJson(url: string): Promise<any> {
-  return JSON.parse(await body(await request(url)));
+export async function fetchJson(url: string, opts: RequestOptions = {}): Promise<any> {
+  return JSON.parse(await body(await request(url, opts)));
 }
 
 /** Like fetchJson, but keeps a copy on disk and revalidates it with its ETag.
@@ -95,7 +194,7 @@ export async function fetchCached<T>(
   const file = `${dir}/cache-${hash.slice(0, 24)}.json`;
   const old = await readJson<{ at: number; etag: string | null; text: string }>(file);
   if (old && Date.now() - old.at < ttl) return parse(JSON.parse(old.text));
-  const r = await request(url, old?.etag ? { "if-none-match": old.etag } : {});
+  const r = await request(url, { headers: old?.etag ? { "if-none-match": old.etag } : {} });
   const text = r.status === 304 && old ? old.text : await body(r);
   const data = parse(JSON.parse(text));
   await writeJson(file, { at: Date.now(), etag: r.headers.get("etag") ?? old?.etag ?? null, text });

@@ -38,7 +38,7 @@ function dice(seed: number) {
 const bare = (stat: string) => stat.replace(/^\w+:/, "");
 /** Which prefixes and suffixes the item has, as positions in the pool: the
  *  fewest mods whose ranges add up to the numbers on the item. */
-function taken(item: Item, pool: Pools[string]): { used: Set<number>; prefixes: number; suffixes: number } {
+export function taken(item: Item, pool: Pools[string]): { used: Set<number>; prefixes: number; suffixes: number } {
   const known = new Set(pool.flatMap((f) => f[1].flatMap((t) => t[1].map((l) => bare(l[0])))));
   const want = new Map<string, number>(), unknown = new Set<string>();
   for (const m of item.mods) {

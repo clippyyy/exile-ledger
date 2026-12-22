@@ -5,6 +5,7 @@
 - The downloads include [Deno](https://github.com/denoland/deno), MIT License, Copyright 2018-2026 the Deno authors. The license text is the same as the one below.
 - `data/stats.json` and the icon links in `data/items.json` come from [Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2), MIT License, Copyright (c) 2020 Alexander Drozdov. Its license text is below.
 - Item names, types and ids in `data/items.json` and `data/equipment.json`, and the base items and mods in `data/gear.json` and `data/pools.json`, come from [RePoE](https://github.com/repoe-fork/poe2), which extracts them from the game. The data belongs to Grinding Gear Games.
+- `data/value_mods.json` (which mods set a rare's price, per item class) summarises mod tiers from RePoE and public PoE2 1.0 guides; its price thresholds are this project's own estimates.
 - Item pictures are not included. Your browser loads them from Grinding Gear Games' servers.
 - Path of Exile 2 names, text and images belong to Grinding Gear Games.
 

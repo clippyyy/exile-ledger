@@ -374,3 +374,31 @@ Deno.test("a price in divine holds still while the divine rate moves", () => {
   // Divine's own buyers paid in chaos too, without that changing its price.
   eq([p.get(CHAOS)!.ex, p.get(DIVINE)!.paid.map((x) => x.currency)], [2, ["ex", "chaos"]]);
 });
+
+Deno.test("build: a base the build names is a hint, not a keeper; the second weapon set is left out", () => {
+  // A low rare Moon Dagger from a Khanda build's Early/Mid Endgame stage (copied 2026-12-21).
+  const dagger = parse(`Item Class: Daggers
+Rarity: Rare
+Bramble Needle
+Moon Dagger
+--------
+Physical Damage: 9-20
+Fire Damage: 7-15 (fire)
+--------
+Requires: Level 20
+--------
+Item Level: 29
+--------
+Adds 7 to 15 Fire Damage
++86 to Accuracy Rating
++11 to Dexterity
+Gain 9 Mana per enemy killed`);
+  const main = slot("Weapon1", "Moon Dagger\n1. 60% increased Critical Hit Chance\n2. +3 to Level of all Melee Skills");
+  const m = matchBuild(dagger, main, null)!;
+  eq([m.why, m.mods, m.baseOnly], ["Your build's weapon uses this base", [], true]);
+  // The same slot in the second weapon set doesn't match at all.
+  eq(matchBuild(dagger, slot("Weapon2", "Moon Dagger\n1. 60% increased Critical Hit Chance"), null), null);
+  // A matched mod pair is a real match, not base only.
+  const sword = slot("Weapon1", "Bastard Sword\n1. 40% increased Physical Damage\n2. Adds 10 to 20 Physical Damage");
+  eq(matchBuild(gear1("Two Hand Swords", "Bastard Sword", ["60% increased Physical Damage", "Adds 9 to 18 Physical Damage"]), sword, null)?.baseOnly, undefined);
+});

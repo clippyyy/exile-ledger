@@ -26,6 +26,11 @@ interface Saved {
 /** "sold" shows each price in the currency the item mostly sells for. */
 type Show = "sold" | Core;
 const MAX_ENTRIES = 500;
+/** The trade site's currency ids, besides exalted, divine and chaos. */
+const TRADE_CURRENCY: Record<string, string> = {
+  regal: "Regal Orb", alch: "Orb of Alchemy", vaal: "Vaal Orb", annul: "Orb of Annulment",
+  aug: "Orb of Augmentation", transmute: "Orb of Transmutation", chance: "Orb of Chance", mirror: "Mirror of Kalandra",
+};
 
 export class Ledger {
   #state: Saved = {
@@ -81,7 +86,8 @@ export class Ledger {
     return temp[0] ?? all[0] ?? null;
   }
 
-  async add(item: Item) {
+  /** Adds it, or moves it to the top if it's there already. Returns its id. */
+  async add(item: Item): Promise<string> {
     // Pressing the key again on the same thing updates it, never double counts.
     const stackable = this.#tradable(item);
     const id = (await sha256(
@@ -96,6 +102,7 @@ export class Ledger {
     e.unshift({ id, item, ...kept, at: Date.now() });
     e.length = Math.min(e.length, MAX_ENTRIES);
     this.#save();
+    return id;
   }
 
   setQty(id: string, qty: number): boolean {
@@ -167,6 +174,17 @@ export class Ledger {
       const ex = ids.includes(EXALTED) ? 1 : ids.map((i) => prices.get(i)?.ex).find((x) => x);
       return ex ? [[n, Math.round(ex * 100) / 100]] : [];
     }));
+  }
+
+  /** Today's divine and chaos rates in exalted, and a price in exalted for a trade site currency id. */
+  rates(): { div: number | null; toEx: (currency: string) => number | null } {
+    const prices = this.league ? this.exchange.prices(this.league) : new Map<string, ExchangePrice>();
+    const div = prices.get(DIVINE)?.ex ?? null, chaos = prices.get(CHAOS)?.ex ?? null;
+    const named = this.costs(Object.values(TRADE_CURRENCY));
+    return {
+      div,
+      toEx: (c) => c === "exalted" ? 1 : c === "divine" ? div : c === "chaos" ? chaos : named[TRADE_CURRENCY[c] ?? ""] ?? null,
+    };
   }
 
   async ensureUniques() {

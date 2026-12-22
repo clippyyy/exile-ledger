@@ -1,5 +1,6 @@
 // Local web server. Listens on 127.0.0.1 only and runs under Deno permissions
-// that allow: this folder (read), the data folder, and two price hosts.
+// that allow: this folder (read), the data folder, two price hosts, and the trade site (only
+// searched when you copy a rare).
 import { Exchange } from "./exchange.ts";
 import { Uniques } from "./uniques.ts";
 import { Ledger } from "./ledger.ts";
@@ -10,6 +11,9 @@ import { ORBS } from "./craft.ts";
 import { Filter } from "./filter.ts";
 import { follow } from "./gamelog.ts";
 import { sleep } from "./util.ts";
+import { Trade } from "./trade2.ts";
+import { Seller } from "./sell.ts";
+import { matchBuild } from "./build.ts";
 
 // The game's log and documents folder are optional: without them you set your
 // level yourself and no loot filter is written.
@@ -26,6 +30,7 @@ const equipment: Record<string, string> = await load("data/equipment.json");
 const bases = Object.keys(equipment);
 const items = await load("data/items.json");
 const gearData = await load("data/gear.json");
+const pools = await load("data/pools.json");
 
 // --- access -----------------------------------------------------------------
 const random = () =>
@@ -84,7 +89,9 @@ function push() {
 const exchange = new Exchange(dataDir, push);
 const uniques = new Uniques(dataDir);
 const ledger = new Ledger(`${dataDir}/ledger.json`, items, exchange, uniques);
-const gear = new Gear(`${dataDir}/character.json`, gearData, stats, await load("data/pools.json"));
+const gear = new Gear(`${dataDir}/character.json`, gearData, stats, pools);
+// Asks the trade site what items like a copied rare sell for. Only ever on a copy.
+const seller = new Seller(new Trade(dataDir), await load("data/value_mods.json"), pools, gearData.bases, `${dataDir}/price-checks.jsonl`, push);
 const filter = new Filter(`${dataDir}/filter.json`, docsDir || null, gearData);
 await ledger.load();
 await gear.load();
@@ -97,7 +104,7 @@ function view() {
   return {
     ...v,
     entries: // Crafting odds take some work, so only the newest items get them.
-    v.entries.map((e, i) => ({ ...e, verdict: gear.judge(e.item, build, stage, i < 20 ? costs : undefined) })),
+    v.entries.map((e, i) => ({ ...e, verdict: gear.judge(e.item, build, stage, i < 20 ? costs : undefined), sell: seller.peek(e.id) })),
     gear: gear.view(build, stage),
     filter: filter.view(),
   };
@@ -255,10 +262,18 @@ async function handle(r: Request): Promise<Response> {
     const item = text === null ? null : parseItem(text, stats, bases);
     if (!item) return json({ error: "That isn't a Path of Exile item" }, 400);
     if (item.itemClass === "Quest Items") return json({ ok: false, name: item.name });
-    await ledger.add(item);
+    const id = await ledger.add(item);
     gear.refresh(item);
     push();
     ledger.ensure(item).then((changed) => changed && push());
+    if (seller.appraise(item)) {
+      // Searched only for one you won't use, unless it looks valuable. Copy it again to check anyway.
+      const v = gear.judge(item, ledger.build, stageNow()), build = ledger.build;
+      const match = build ? matchBuild(item, build, ledger.stage) : null;
+      const forYou = !!(v?.worn || v?.is === "up" || (match && !match.baseOnly && !v));
+      seller.consider(id, item, { forYou, league: ledger.league, ...ledger.rates() })
+        .catch((e) => console.error("Price check failed:", e.message));
+    }
     return json({ ok: true, name: item.name });
   }
 

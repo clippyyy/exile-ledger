@@ -315,6 +315,64 @@ function priceText({ price }) {
   if (price.ex > 0) return `${price.thin ? "about " : ""}${say(price.ex, soldFor(price))} each`;
   return price.kind === "listing" ? range(price.low, price.high) : null;
 }
+// --- is it worth selling? (the app searched the trade site when you copied it) -------
+const sellRate = (s) => s.rate ?? state.rates.div;
+/** "≈ 12 ex", or "≈ 1.4 div" from a divine up. */
+function sellAmount(s, ex = s.ex) {
+  const div = sellRate(s);
+  return div && ex >= div ? `${digits(ex / div)} div` : `${digits(ex)} ex`;
+}
+const sellHead = (s) => s.band === "divine" ? `Divine-tier find ≈ ${sellAmount(s)}` : s.band === "list" ? `Worth listing ≈ ${sellAmount(s)}` : "Not worth listing";
+const LOOSENED = ["", "loosened once", "loosened twice", "loosened three times"];
+/** "8 to 20 ex · Medium confidence · 9 comparable listings · loosened once" */
+function sellFacts(s) {
+  const div = sellRate(s), inDiv = div && s.low >= div;
+  const span = inDiv ? `${digits(s.low / div)} to ${digits(s.high / div)} div` : `${digits(s.low)} to ${sellAmount(s, s.high)}`;
+  return [span, `${s.confidence} confidence`, plural(s.n, "comparable listing"), LOOSENED[s.step]].filter(Boolean).join(" · ");
+}
+const minutes = (sec) => sec >= 90 ? `${Math.ceil(sec / 60)} minutes` : "a minute";
+/** The sell check, under the answer: one line, the numbers, the link. */
+function sellBlock(entry, c) {
+  const s = entry.sell;
+  if (!s || s.state === "skipped") return null;
+  const link = (text, main) => s.link && el("a", { class: main ? "btn main" : "btn", href: s.link, target: "_blank", rel: "noreferrer" }, text);
+  if (s.state === "checking") return el("div", { class: "sell checking" }, el("p", {}, "Checking the trade site…"));
+  if (s.state === "busy") {
+    return el("div", { class: "sell" }, el("p", {}, `Trade searches are nearly used up for ${minutes(s.wait ?? 60)}, so I didn't search. Copy it again later, or look yourself.`),
+      el("div", { class: "row" }, link("Search the trade site")));
+  }
+  if (s.state === "error") {
+    return el("div", { class: "sell" }, el("p", {}, `Couldn't check the trade site (${s.message}).`), el("div", { class: "row" }, link("Search the trade site")));
+  }
+  const shown = c.head === sellHead(s);
+  if (!s.n || s.ex === undefined) {
+    return el("div", { class: "sell" }, el("p", {}, "No price: nothing like it is listed."), el("div", { class: "row" }, link("See the search")));
+  }
+  return el("div", { class: `sell ${s.band}` },
+    !shown && el("p", { class: s.band === "quiet" ? "" : "head" }, s.band === "quiet" ? `Not worth listing, about ${sellAmount(s)}.` : sellHead(s)),
+    el("p", { class: "facts" }, sellFacts(s)),
+    el("div", { class: "row" }, link("See the listings", c.main === "sell")));
+}
+/** Why it was searched and what was found: for the Details fold. */
+function sellDetails(s) {
+  if (!s) return [];
+  if (s.state === "skipped") return [el("p", {}, "It looks like it's for you, so the trade site wasn't searched. Copy it again to check its price.")];
+  const out = [];
+  if (s.why?.length) out.push(el("p", {}, `What sets its price: ${s.why.join("; ")}.`));
+  for (const n of s.notes ?? []) out.push(el("p", {}, n));
+  if (s.stepText && s.total !== undefined) out.push(el("p", {}, `Found with ${s.stepText}: ${plural(s.total, "listing")} in all, cheapest first.`));
+  if (s.rows?.length) {
+    out.push(el("table", { class: "comps" },
+      el("thead", {}, el("tr", {}, el("th", { class: "n" }, "Asks"), el("th", { class: "n" }, "For yours"), el("th", { class: "n" }, "Age"), el("th", {}, "Has"))),
+      el("tbody", {}, s.rows.map((r) => el("tr", { class: r.dropped ? "dropped" : "" },
+        el("td", { class: "n" }, sellAmount(s, r.ex)),
+        el("td", { class: "n" }, r.dropped ? "left out" : sellAmount(s, r.adjusted)),
+        el("td", { class: "n" }, r.hours < 48 ? `${Math.max(1, Math.round(r.hours))}h` : `${Math.round(r.hours / 24)}d`),
+        el("td", {}, [r.buyout ? "" : "whisper. ", r.dropped ? `${r.dropped}. ` : "", r.has || "no price mods"].join("")))))));
+  }
+  return out;
+}
+
 /** Wear it, craft on it, sell it or leave it: one answer, the reason, and the button to press. */
 function decide(entry) {
   const { item, price, match, verdict: v } = entry, cost = priceText(entry);
@@ -336,9 +394,15 @@ function decide(entry) {
   }
   if (v?.is === "first") return answer(`Are you ${flask ? "using" : "wearing"} this?`, v.say ?? `I don't know your ${part} yet. If this is the one you ${flask ? "use" : "wear"}, new finds are compared with it.`, "", "wear");
   if (price.kind === "loading") return answer("Looking up the price…", "");
-  const mine = match && (item.rarity === "Unique" || !v);
+  // A base the build names is only a hint: a rare with none of the mods it wants is no keeper.
+  const mine = match && (item.rarity === "Unique" || (!v && !match.baseOnly));
   if (mine) return answer("Keep it for your build", `${match.why} (${[match.stages.join(", "), match.level && `from level ${match.level}`].filter(Boolean).join(", ")}).`, "good");
   const than = v && (v.say ?? (v.is === "same" ? `About as good as your ${part}, ${title(worn)}.` : `Your ${part}, ${title(worn)}, ${are(part)} better.`));
+  const s = entry.sell;
+  if (s?.state === "done" && s.n > 0 && s.band !== "quiet") {
+    return answer(sellHead(s), s.band === "divine" ? "Listings like it ask a divine or more." : than ?? "", s.band === "divine" ? "divine" : "gold", "sell");
+  }
+  if (s?.state === "done" && s.n > 0 && !v) return answer(sellHead(s), `About ${sellAmount(s)}.`);
   // Your own "sells for" setting decides what's worth selling.
   if (price.kind === "listing" && price.ex >= (state.filter?.sell ?? 1)) return answer("Sell it", than ?? "", "gold", "trade");
   if (v?.craft?.call === "worth") return answer("Craft on it", craftText(v, part), "gold");
@@ -360,24 +424,29 @@ function hero(entry) {
   }
   const { item, price, match, verdict: v } = entry, c = decide(entry), cost = priceText(entry);
   const keep = c.head === "Keep it for your build";
-  const trade = item.category && tradeLink(entry, "Search the trade site", c.main === "trade" ? "btn main" : "btn", "hero");
+  const sell = sellBlock(entry, c), sellMore = sellDetails(entry.sell);
+  // The sell check carries its own, more precise, trade link.
+  const trade = item.category && !(sell && entry.sell.link) && tradeLink(entry, "Search the trade site", c.main === "trade" ? "btn main" : "btn", "hero");
   const undo = v?.worn && state.gear.undo === v.slot && el("button", { type: "button", onclick: () => change({ do: "undo" }) }, "Undo");
   if (undo) undo.dataset.key = `undo-${entry.id}`;
   const suits = match && !keep && !v?.worn && !v?.say && `${match.why} (${[match.stages.join(", "), match.level && `from level ${match.level}`].filter(Boolean).join(", ")}).`;
   // Only what you need before putting it on stays in view. The rest folds away.
   const on = v && ["up", "first", "unidentified"].includes(v.is), blocked = v && v.is !== "up" && blockedText(v);
   const warn = on ? [blocked, ...v.notes].filter(Boolean) : [];
-  const rest = [c.also, ...on || !v ? [] : [blocked, ...v.notes], suits].filter(Boolean);
+  const rest = [c.also, ...on || !v ? [] : [blocked, ...v.notes], suits].filter(Boolean).map((n) => el("p", {}, n));
+  rest.push(...sellMore);
+  $("call").classList.toggle("divine", c.tone === "divine");
   $("call").replaceChildren(...[
     el("div", { class: "what" }, picture(entry), el("div", {}, el("p", { class: `name ${item.rarity}` }, title(item)), el("p", { class: "sub" }, subtitle(item)))),
     el("h2", { class: c.tone }, c.head),
     c.why && el("p", { class: "why" }, c.why),
+    sell,
     cost && cost !== c.head && el("p", { class: "why" }, price.ex > 0 ? "Sells for " : "Could sell for ", el("b", {}, item.identified ? cost.replace(/ each$/, "") : cost), price.maybe && `. It could be ${price.maybe.join(" or ")}`, "."),
     price.thin && el("p", { class: "thin" }, `Very few ${price.kind === "listing" ? "listings" : "sales"} to go on, so treat the price as a rough guess.`),
     v && !v.worn && diff(v),
     warn.map((n) => el("p", { class: "thin" }, n)),
     el("div", { class: "row" }, wearButtons(entry, c.main === "wear"), undo, trade),
-    rest.length > 0 && fold("why", "why-more", el("summary", {}, "Details"), rest.map((n) => el("p", {}, n))),
+    rest.length > 0 && fold("why", "why-more", el("summary", {}, "Details"), rest),
   ].flat().filter(Boolean));
 }
 
@@ -628,6 +697,7 @@ async function loadBuild(files) {
 // --- list -------------------------------------------------------------------
 function row(entry) {
   const { item, price, match } = entry, sold = soldFor(price);
+  const sold_ = entry.sell?.state === "done" && entry.sell.n > 0 ? entry.sell : null; // what the trade site says it would sell for
   const total = price.ex > 0 ? price.ex * entry.qty : null;
   const qty = el("input", { type: "number", min: "1", max: "1000000", defaultValue: String(entry.qty), "aria-label": `Quantity of ${title(item)}`,
     onchange: () => {
@@ -639,7 +709,9 @@ function row(entry) {
   qty.dataset.key = `qty-${entry.id}`;
   const each = price.ex > 0 ? (price.thin ? "~" : "") + say(price.ex, sold)
     : price.kind === "listing" ? range(price.low, price.high)
-    : price.kind === "loading" ? "…" : price.kind === "trade" ? el("span", { class: "sr" }, "only on the trade site") : "no price";
+    : price.kind === "loading" ? "…"
+    : sold_ && sold_.ex !== undefined ? `≈ ${sellAmount(sold_)}`
+    : price.kind === "trade" ? el("span", { class: "sr" }, "only on the trade site") : "no price";
   const remove = el("button", { type: "button", class: "x", title: "Remove", "aria-label": `Remove ${title(item)}`, onclick: () => change({ do: "remove", id: entry.id }) }, "×");
   const trade = item.category && tradeLink(entry, "Trade site", "btn quietly", "trade");
   trade?.setAttribute("aria-label", `${title(item)} on the trade site`);
@@ -649,11 +721,13 @@ function row(entry) {
       el("strong", { class: item.rarity }, title(item)),
       entry.verdict?.worn ? el("span", { class: "chip plain" }, isFlask(entry.verdict.slot) ? "using" : "wearing")
         : entry.verdict?.is === "up" ? el("span", { class: "chip" }, "upgrade")
+        : sold_?.band === "divine" ? el("span", { class: "chip divine" }, "divine-tier")
+        : sold_?.band === "list" ? el("span", { class: "chip gold" }, "worth listing")
         : entry.verdict?.craft?.call === "worth" ? el("span", { class: "chip gold" }, "worth crafting")
-        : match && el("span", { class: "chip", title: match.why }, "for your build"),
+        : match && !(match.baseOnly && item.rarity === "Rare") && el("span", { class: "chip", title: match.why }, "for your build"),
       el("div", { class: "sub" }, subtitle(item))))),
     el("td", { class: "n" }, price.kind === "exchange" || entry.qty > 1 ? qty : el("span", { class: "sub" }, "1")),
-    el("td", { class: price.ex > 0 || price.kind === "listing" ? "n" : "n quiet" }, each),
+    el("td", { class: price.ex > 0 || price.kind === "listing" || sold_ ? "n" : "n quiet" }, each),
     el("td", { class: "n total" }, total === null ? "" : say(total, sold)),
     el("td", { class: "trend" }, spark(price.history ?? [])),
     el("td", {}, el("div", { class: "acts" }, trade, remove)));
@@ -709,6 +783,7 @@ function keepFocus(draw) {
 }
 
 let lastSeen = null, toSay = null;
+const cheered = new Set();
 function render() {
   const s = state, top = s.entries[0];
   const sel = $("league");
@@ -761,7 +836,12 @@ function render() {
     toSay = top.id;
   }
   // Say it once the price is known.
-  if (toSay && top?.id === toSay && top.price.kind !== "loading") {
+  // A divine-tier find lights the hall once.
+  if (top?.sell?.state === "done" && top.sell.band === "divine" && !cheered.has(top.id)) {
+    cheered.add(top.id);
+    replay($("hall"), "jackpot");
+  }
+  if (toSay && top?.id === toSay && top.price.kind !== "loading" && top.sell?.state !== "checking") {
     const c = decide(top), price = priceText(top);
     $("said").textContent = [title(top.item), c.head, c.why, c.head !== price && price].filter(Boolean).map((t) => t.replace(/[.…]$/, "")).join(". ");
     toSay = null;

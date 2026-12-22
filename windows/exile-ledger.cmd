@@ -34,9 +34,10 @@ if not errorlevel 1 (
   exit /b
 )
 
-rem The server may read this folder, use its data folder, and reach two sites.
+rem The server may read this folder, use its data folder, and reach three sites
+rem (the trade site only when you copy a rare).
 rem It cannot run programs, read other files or see environment variables.
-start "" /b "%DENO%" run --no-prompt --no-remote --no-npm --no-config "--allow-net=127.0.0.1:%PORT%,web.poecdn.com:443,poe.ninja:443" "--allow-read=%APP%,%DATA%" "--allow-write=%DATA%" "%APP%\src\server.ts" "%DATA%" %PORT%
+start "" /b "%DENO%" run --no-prompt --no-remote --no-npm --no-config "--allow-net=127.0.0.1:%PORT%,web.poecdn.com:443,poe.ninja:443,www.pathofexile.com:443" "--allow-read=%APP%,%DATA%" "--allow-write=%DATA%" "%APP%\src\server.ts" "%DATA%" %PORT%
 if /i not "%~1"=="--no-open" %HELPER% open "%DATA%" %PORT%
 %HELPER% watch "%DATA%" %PORT%
 pause

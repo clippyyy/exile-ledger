@@ -1,0 +1,845 @@
+{
+ "result": [
+  {
+   "id": "30d37c4ffdd8713941ef2b5b3da621ecb81c45580f744701aa90c05847ab7608",
+   "listing": {
+    "method": "psapi",
+    "indexed": "2026-12-21T13:22:10Z",
+    "stash": {
+     "name": "15",
+     "x": 2,
+     "y": 0
+    },
+    "price": {
+     "type": "~b/o",
+     "amount": 1,
+     "currency": "exalted"
+    },
+    "fee": 49466,
+    "account": {
+     "name": "seller0#0000",
+     "online": null
+    }
+   },
+   "item": {
+    "realm": "poe2",
+    "verified": true,
+    "w": 2,
+    "h": 3,
+    "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9PbmVIYW5kV2VhcG9ucy9PbmVIYW5kTWFjZXMvQmFzZXR5cGVzLzFITWFjZTAyIiwidyI6MiwiaCI6Mywic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/7a5fb1add8/1HMace02.png",
+    "league": "Conquerors of Wraeclast",
+    "id": "30d37c4ffdd8713941ef2b5b3da621ecb81c45580f744701aa90c05847ab7608",
+    "name": "Agony Shatter",
+    "typeLine": "Molten Hammer",
+    "baseType": "Molten Hammer",
+    "rarity": "Rare",
+    "ilvl": 80,
+    "identified": true,
+    "note": "~b/o 1 exalted",
+    "properties": [
+     {
+      "name": "[Mace|One Hand Mace]",
+      "values": [],
+      "displayMode": 0,
+      "type": 109
+     },
+     {
+      "name": "[Physical] Damage",
+      "values": [
+       [
+        "83-137",
+        1
+       ]
+      ],
+      "displayMode": 0,
+      "type": 9
+     },
+     {
+      "name": "[ElementalDamage|Elemental] Damage",
+      "values": [
+       [
+        "37-61",
+        4
+       ],
+       [
+        "13-17",
+        5
+       ]
+      ],
+      "displayMode": 0,
+      "type": 10
+     },
+     {
+      "name": "[Critical|Critical Hit] Chance",
+      "values": [
+       [
+        "5.00%",
+        0
+       ]
+      ],
+      "displayMode": 0,
+      "type": 12
+     },
+     {
+      "name": "Attacks per Second",
+      "values": [
+       [
+        "1.68",
+        1
+       ]
+      ],
+      "displayMode": 0,
+      "type": 13
+     }
+    ],
+    "requirements": [
+     {
+      "name": "Level",
+      "values": [
+       [
+        "77",
+        0
+       ]
+      ],
+      "displayMode": 0,
+      "type": 62
+     },
+     {
+      "name": "[Strength|Str]",
+      "values": [
+       [
+        "163",
+        0
+       ]
+      ],
+      "displayMode": 1,
+      "type": 63
+     }
+    ],
+    "explicitMods": [
+     {
+      "description": "125% increased [Physical] Damage",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_1509134228",
+      "mods": [
+       {
+        "name": "Bloodthirsty",
+        "tier": "P4",
+        "level": 46,
+        "magnitudes": [
+         {
+          "min": "110",
+          "max": "134"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "Adds 13 to 17 [Cold|Cold] Damage",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_1037193709",
+      "mods": [
+       {
+        "name": "Frigid",
+        "tier": "P7",
+        "level": 33,
+        "magnitudes": [
+         {
+          "min": "11",
+          "max": "15"
+         },
+         {
+          "min": "17",
+          "max": "24"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "20% increased [Attack] Speed",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_210067635",
+      "mods": [
+       {
+        "name": "of Fame",
+        "tier": "S3",
+        "level": 45,
+        "magnitudes": [
+         {
+          "min": "20",
+          "max": "22"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "[ManaLeech|Leeches] 7.69% of [Physical|Physical] Damage as Mana",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_669069897",
+      "mods": [
+       {
+        "name": "of the Drought",
+        "tier": "S2",
+        "level": 54,
+        "magnitudes": [
+         {
+          "min": "7",
+          "max": "7.9"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "Causes 80% increased [Stun|Stun] Buildup",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_791928121",
+      "mods": [
+       {
+        "name": "of the Champion",
+        "tier": "S1",
+        "level": 74,
+        "magnitudes": [
+         {
+          "min": "71",
+          "max": "80"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "frameType": 2,
+    "frameTypeId": "Rare",
+    "extended": {
+     "dps": 330.12,
+     "pdps": 222.6,
+     "edps": 107.52,
+     "dps_aug": true,
+     "pdps_aug": true,
+     "hashes": {
+      "explicit": [
+       [
+        "explicit.stat_1509134228",
+        [
+         3
+        ]
+       ],
+       [
+        "explicit.stat_1037193709",
+        [
+         4
+        ]
+       ],
+       [
+        "explicit.stat_210067635",
+        [
+         1
+        ]
+       ],
+       [
+        "explicit.stat_669069897",
+        [
+         0
+        ]
+       ],
+       [
+        "explicit.stat_791928121",
+        [
+         2
+        ]
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "5c2f884cdeae382aa7c012c9e670c35a20e1d627bc6bfb1c501daa7362ef3d4a",
+   "listing": {
+    "method": "psapi",
+    "indexed": "2026-12-22T00:09:14Z",
+    "stash": {
+     "name": "WUJT",
+     "x": 0,
+     "y": 2
+    },
+    "price": {
+     "type": "~b/o",
+     "amount": 1,
+     "currency": "exalted"
+    },
+    "fee": 44223,
+    "account": {
+     "name": "seller1#0000",
+     "online": null,
+     "lastCharacterName": "Char1",
+     "language": "en_US",
+     "realm": "poe2"
+    },
+    "whisper": "@Char1 Hi, I would like to buy your Kraken Bane Crown Mace listed for 1 exalted in Conquerors of Wraeclast (stash tab \"WUJT\"; position: left 1, top 3)"
+   },
+   "item": {
+    "realm": "poe2",
+    "verified": true,
+    "w": 2,
+    "h": 3,
+    "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9PbmVIYW5kV2VhcG9ucy9PbmVIYW5kTWFjZXMvQmFzZXR5cGVzLzFITWFjZTA2IiwidyI6MiwiaCI6Mywic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/3f1f11ed25/1HMace06.png",
+    "league": "Conquerors of Wraeclast",
+    "id": "5c2f884cdeae382aa7c012c9e670c35a20e1d627bc6bfb1c501daa7362ef3d4a",
+    "name": "Kraken Bane",
+    "typeLine": "Crown Mace",
+    "baseType": "Crown Mace",
+    "rarity": "Rare",
+    "ilvl": 81,
+    "identified": true,
+    "note": "~b/o 1 exalted",
+    "properties": [
+     {
+      "name": "[Mace|One Hand Mace]",
+      "values": [],
+      "displayMode": 0,
+      "type": 109
+     },
+     {
+      "name": "[Physical] Damage",
+      "values": [
+       [
+        "94-193",
+        1
+       ]
+      ],
+      "displayMode": 0,
+      "type": 9
+     },
+     {
+      "name": "Lightning Damage",
+      "values": [
+       [
+        "1-18",
+        6
+       ]
+      ],
+      "displayMode": 0,
+      "type": 10
+     },
+     {
+      "name": "[Critical|Critical Hit] Chance",
+      "values": [
+       [
+        "5.00%",
+        0
+       ]
+      ],
+      "displayMode": 0,
+      "type": 12
+     },
+     {
+      "name": "Attacks per Second",
+      "values": [
+       [
+        "1.55",
+        1
+       ]
+      ],
+      "displayMode": 0,
+      "type": 13
+     }
+    ],
+    "requirements": [
+     {
+      "name": "Level",
+      "values": [
+       [
+        "72",
+        0
+       ]
+      ],
+      "displayMode": 0,
+      "type": 62
+     },
+     {
+      "name": "[Strength|Str]",
+      "values": [
+       [
+        "149",
+        0
+       ]
+      ],
+      "displayMode": 1,
+      "type": 63
+     }
+    ],
+    "implicitMods": [
+     {
+      "description": "25% [Surpassing] chance for [Empowered] [Slam|Slams] to cause an [Aftershock]",
+      "domain": "implicit",
+      "hash": "stat.implicit.stat_2794334449",
+      "mods": [
+       {
+        "magnitudes": [
+         {
+          "min": "20",
+          "max": "25"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "explicitMods": [
+     {
+      "description": "130% increased [Physical] Damage",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_1509134228",
+      "mods": [
+       {
+        "name": "Emperor's",
+        "tier": "P2",
+        "level": 70,
+        "magnitudes": [
+         {
+          "min": "65",
+          "max": "74"
+         }
+        ]
+       },
+       {
+        "name": "Serrated",
+        "tier": "P7",
+        "level": 8,
+        "magnitudes": [
+         {
+          "min": "50",
+          "max": "64"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "Adds 1 to 18 [Lightning|Lightning] Damage",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_3336890334",
+      "mods": [
+       {
+        "name": "Buzzing",
+        "tier": "P9",
+        "level": 8,
+        "magnitudes": [
+         {
+          "min": "1",
+          "max": "1"
+         },
+         {
+          "min": "13",
+          "max": "19"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "+216 to [Accuracy|Accuracy] Rating",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_691932474",
+      "mods": [
+       {
+        "name": "of Radiance",
+        "tier": "S1",
+        "level": 30,
+        "magnitudes": [
+         {
+          "min": "41",
+          "max": "60"
+         }
+        ]
+       },
+       {
+        "name": "Emperor's",
+        "tier": "P2",
+        "level": 70,
+        "magnitudes": [
+         {
+          "min": "150",
+          "max": "174"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "15% increased [Attack] Speed",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_210067635",
+      "mods": [
+       {
+        "name": "of Renown",
+        "tier": "S5",
+        "level": 30,
+        "magnitudes": [
+         {
+          "min": "14",
+          "max": "16"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "Gain 35 Mana per enemy killed",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_1368271171",
+      "mods": [
+       {
+        "name": "of Devouring",
+        "tier": "S2",
+        "level": 67,
+        "magnitudes": [
+         {
+          "min": "28",
+          "max": "35"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "15% increased [LightRadius|Light Radius]",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_1263695895",
+      "mods": [
+       {
+        "name": "of Radiance",
+        "tier": "S1",
+        "level": 30,
+        "magnitudes": [
+         {
+          "min": "15",
+          "max": "15"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "frameType": 2,
+    "frameTypeId": "Rare",
+    "extended": {
+     "dps": 282.1,
+     "pdps": 267.38,
+     "edps": 14.73,
+     "dps_aug": true,
+     "pdps_aug": true,
+     "hashes": {
+      "explicit": [
+       [
+        "explicit.stat_1509134228",
+        [
+         2,
+         4
+        ]
+       ],
+       [
+        "explicit.stat_3336890334",
+        [
+         5
+        ]
+       ],
+       [
+        "explicit.stat_691932474",
+        [
+         1,
+         2
+        ]
+       ],
+       [
+        "explicit.stat_210067635",
+        [
+         3
+        ]
+       ],
+       [
+        "explicit.stat_1368271171",
+        [
+         0
+        ]
+       ],
+       [
+        "explicit.stat_1263695895",
+        [
+         1
+        ]
+       ]
+      ],
+      "implicit": [
+       [
+        "implicit.stat_2794334449",
+        [
+         0
+        ]
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "54142b33ba714144fdb3bc304cd16f0c0de6e2920665de4c779764edecb7b4ba",
+   "listing": {
+    "method": "psapi",
+    "indexed": "2026-12-21T15:19:48Z",
+    "stash": {
+     "name": "1H Weapons",
+     "x": 8,
+     "y": 0
+    },
+    "price": {
+     "type": "~b/o",
+     "amount": 1,
+     "currency": "exalted"
+    },
+    "fee": 34947,
+    "account": {
+     "name": "seller2#0000",
+     "online": null
+    }
+   },
+   "item": {
+    "realm": "poe2",
+    "verified": true,
+    "w": 2,
+    "h": 3,
+    "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9PbmVIYW5kV2VhcG9ucy9PbmVIYW5kTWFjZXMvQmFzZXR5cGVzLzFITWFjZTA3IiwidyI6MiwiaCI6Mywic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/67ee177858/1HMace07.png",
+    "league": "Conquerors of Wraeclast",
+    "id": "54142b33ba714144fdb3bc304cd16f0c0de6e2920665de4c779764edecb7b4ba",
+    "name": "Hypnotic Brand",
+    "typeLine": "Marauding Mace",
+    "baseType": "Marauding Mace",
+    "rarity": "Rare",
+    "ilvl": 79,
+    "identified": true,
+    "note": "~b/o 1 exalted",
+    "properties": [
+     {
+      "name": "[Mace|One Hand Mace]",
+      "values": [],
+      "displayMode": 0,
+      "type": 109
+     },
+     {
+      "name": "[Physical] Damage",
+      "values": [
+       [
+        "113-186",
+        1
+       ]
+      ],
+      "displayMode": 0,
+      "type": 9
+     },
+     {
+      "name": "Fire Damage",
+      "values": [
+       [
+        "20-33",
+        4
+       ]
+      ],
+      "displayMode": 0,
+      "type": 10
+     },
+     {
+      "name": "[Critical|Critical Hit] Chance",
+      "values": [
+       [
+        "5.00%",
+        0
+       ]
+      ],
+      "displayMode": 0,
+      "type": 12
+     },
+     {
+      "name": "Attacks per Second",
+      "values": [
+       [
+        "1.60",
+        1
+       ]
+      ],
+      "displayMode": 0,
+      "type": 13
+     }
+    ],
+    "requirements": [
+     {
+      "name": "Level",
+      "values": [
+       [
+        "77",
+        0
+       ]
+      ],
+      "displayMode": 0,
+      "type": 62
+     },
+     {
+      "name": "[Strength|Str]",
+      "values": [
+       [
+        "163",
+        0
+       ]
+      ],
+      "displayMode": 1,
+      "type": 63
+     }
+    ],
+    "implicitMods": [
+     {
+      "description": "[ArmourBreak|Breaks] 152 [Armour] on [Hit|Hit]",
+      "domain": "implicit",
+      "hash": "stat.implicit.stat_289086688",
+      "mods": [
+       {
+        "magnitudes": [
+         {
+          "min": "150",
+          "max": "250"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "explicitMods": [
+     {
+      "description": "151% increased [Physical] Damage",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_1509134228",
+      "mods": [
+       {
+        "name": "Cruel",
+        "tier": "P3",
+        "level": 60,
+        "magnitudes": [
+         {
+          "min": "135",
+          "max": "154"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "Adds 20 to 33 [Fire|Fire] Damage",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_709508406",
+      "mods": [
+       {
+        "name": "Flaming",
+        "tier": "P6",
+        "level": 46,
+        "magnitudes": [
+         {
+          "min": "20",
+          "max": "24"
+         },
+         {
+          "min": "32",
+          "max": "37"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "14% increased [Attack] Speed",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_210067635",
+      "mods": [
+       {
+        "name": "of Renown",
+        "tier": "S5",
+        "level": 30,
+        "magnitudes": [
+         {
+          "min": "14",
+          "max": "16"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "+22 to [Strength|Strength]",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_4080418644",
+      "mods": [
+       {
+        "name": "of the Gorilla",
+        "tier": "S4",
+        "level": 44,
+        "magnitudes": [
+         {
+          "min": "21",
+          "max": "24"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "frameType": 2,
+    "frameTypeId": "Rare",
+    "extended": {
+     "dps": 329.6,
+     "pdps": 287.2,
+     "edps": 42.4,
+     "dps_aug": true,
+     "pdps_aug": true,
+     "hashes": {
+      "explicit": [
+       [
+        "explicit.stat_1509134228",
+        [
+         3
+        ]
+       ],
+       [
+        "explicit.stat_709508406",
+        [
+         1
+        ]
+       ],
+       [
+        "explicit.stat_210067635",
+        [
+         2
+        ]
+       ],
+       [
+        "explicit.stat_4080418644",
+        [
+         0
+        ]
+       ]
+      ],
+      "implicit": [
+       [
+        "implicit.stat_289086688",
+        [
+         0
+        ]
+       ]
+      ]
+     }
+    }
+   }
+  }
+ ]
+}

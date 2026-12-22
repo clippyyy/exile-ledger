@@ -18,6 +18,8 @@ interface Slot {
   /** stat -> the roll the build shows */
   mods: Record<string, number | null>;
   level: number | null;
+  /** the second weapon set: not what the build fights with */
+  swap?: true;
 }
 export interface Stage {
   name: string;
@@ -41,6 +43,8 @@ export interface Match {
   level: number | null;
   /** which of the item's mods the build asks for */
   mods: number[];
+  /** only the base matches, none of the mods: a hint, not a reason to keep it */
+  baseOnly?: true;
 }
 
 type Names = Record<string, [string, string]>;
@@ -119,7 +123,7 @@ function readStage(
     if (!lines.length) continue;
     // The base comes first; later lines are mods and can't name one.
     const base = lines.find((l) => Object.hasOwn(equipment, l)) ?? lines[0];
-    const where = text(s?.inventory_id, 40).replace(/\d+$/, "");
+    const slotId = text(s?.inventory_id, 40), where = slotId.replace(/\d+$/, "");
     const category = Object.hasOwn(equipment, base)
       ? equipment[base]
       : Object.hasOwn(SLOT, where)
@@ -136,6 +140,7 @@ function readStage(
         category,
         mods,
         level: level(s.level_interval),
+        ...(/^(Weapon|Offhand)2$/.test(slotId) ? { swap: true as const } : {}),
       });}
   }
   return stage;
@@ -243,6 +248,7 @@ export function matchBuild(item: Item, build: Build, only: number | null): Match
   for (const stage of stages) {
     let good = false;
     for (const slot of stage.slots) {
+      if (slot.swap) continue;
       const sameBase = slot.base === base;
       if (slot.category ? slot.category !== item.category : !sameBase) continue;
       const hits = item.mods.flatMap((m, n) => {
@@ -270,5 +276,5 @@ export function matchBuild(item: Item, build: Build, only: number | null): Match
   }
   if (!byBase.length) return null;
   const why = `Your build's ${kind} ${/s$/.test(kind) ? "use" : "uses"} this base`;
-  return { why, stages: names(byBase), level: lowest(levels), mods: [] };
+  return { why, stages: names(byBase), level: lowest(levels), mods: [], baseOnly: true };
 }

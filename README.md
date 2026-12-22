@@ -88,7 +88,8 @@ By default each price is shown in the currency most buyers pay for that item wit
 |---|---|---|
 | Currency, uncut gems, runes, omens and so on | GGG's public Currency Exchange feed | Average of completed trades, weighted by volume, from the last 3 hours (up to 24 if trades are scarce). GGG publishes each hour after it ends. |
 | Uniques | poe.ninja | Average asking price by name. It ignores your item's exact rolls. |
-| Rares, magic items, bases | Official trade site | A link with your item's base and mods filled in. "Base" widens it to every item of that kind. The search runs only when you open it. |
+| Rares | Official trade site | When you copy one, the app searches for items with the mods that set its price, at their tiers, and reads the cheapest listings: "Not worth listing" under 5 exalted, "Worth listing" from 5, "Divine-tier find" from a divine, with a range, a confidence and the search it used. |
+| Magic items, bases | Official trade site | A link with your item's base and mods filled in. "Base" widens it to every item of that kind. The search runs only when you open it. |
 
 `~` marks a price based on very few sales or listings.
 
@@ -108,6 +109,7 @@ By default each price is shown in the currency most buyers pay for that item wit
 
 - The app asks `web.poecdn.com` for hourly currency trades and `poe.ninja` for unique prices. poe.ninja sees the league and the type of unique, not your item. With a loot filter, every type is loaded, not only those you've copied.
 - Your browser loads item pictures from `web.poecdn.com`.
+- When you copy a rare you won't use (or one that looks valuable), the app searches pathofexile.com's trade site for items like it, to tell you whether it's worth selling: at most 3 searches and 2 fetches per copy, never on a timer, and it stops short of the site's rate limits. It sends the search and the app's name, with no login or cookie. This uses the trade site the way Exiled Exchange 2 and Sidekick do, which GGG's terms don't officially allow. Each check is logged in `price-checks.jsonl` in the data folder.
 - Opening a trade link sends that item's details to pathofexile.com.
 
 These sites see your IP address, as with any website. Your ledger, build and gear are never uploaded, and there is no tracking.
@@ -125,7 +127,7 @@ Your ledger, build, gear, character name, saved prices and a secret key are in `
 ## Limits
 
 - Prices are a guide. Very new leagues have few trades and listings, so some items show no price.
-- Rares have no price, only a link to similar items on the trade site.
+- A rare's price is an estimate from asking prices, as no one publishes what rares sold for. It's a quick-sale price: near the cheapest close listings, never above the cheapest one at least as good as yours. With few comparable listings it says "Low" confidence: check those by hand.
 - poe.ninja asks apps given to many people to fetch its data through one shared server instead of from each person's PC. This app doesn't do that yet. While it runs, it loads each category of unique at most once an hour.
 
 ## Development

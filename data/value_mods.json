@@ -1,0 +1,3894 @@
+{
+ "_meta": {
+  "version": "2026-12-21",
+  "game": "PoE2 1.0 Conquerors of Wraeclast",
+  "stat": "exact key text in exile-ledger data/stats.json",
+  "key": "modKey() id (stat_NNN) of the variant picked for this class (local WEAPON/ARMOUR variant where one exists)",
+  "min_tier": "worst tier that still counts toward price (1 = best); lower tiers count as filler",
+  "weight": "relative price importance 0-3, for scoring (sum of weight * roll/T1max)",
+  "rate": "thresholds in ex assume ~300 ex/div (2026-12-21); keep 'div' thresholds in div and convert live via src/exchange.ts",
+  "confidence": "mod tiers medium-high (RePoE/RankedBoost 1.0); price thresholds low-medium, derived, calibrate from trade lookups"
+ },
+ "global": {
+  "rules": [
+   "Only Rare, identified items. ~95% of rares are vendor trash; 5 ex needs at least one top-tier price mod on a good base, 1 div needs two or three.",
+   "Item level < 65 or base below endgame tier (drop level < ~65 for weapons, < 75 for armour) -> almost never 1 div.",
+   "Open prefix/suffix adds value only if the filled mods are T1-T2 price mods on ilvl 81+ top base: then flag 'crafting base' (~10-30 ex floor, more if 2xT1).",
+   "Corrupted: kills crafting-base value; keep value of finished items; enchants +1 all skills (amulet), +1 arrow (bow), max res, extra socket add value; no enchant + mediocre mods = trash.",
+   "Fractured: good fractured price mod (T1 %phys, +levels, 35% MS, T1 life) raises base value; junk fractured lowers it. Common in 1.0 (Forgemark output is fractured).",
+   "Unrevealed desecrated mod: mild plus on a strong base. Bloodforged: deliberately crafted, price on its mods.",
+   "Strip rune/soul-core mods before comparing; normal sockets ~free; quality cheap -> compare weapons at 20% quality.",
+   "Resistances: sum fire/cold/lightning(/chaos) as one total; on their own they are filler on jewellery/belts (1-10 ex)."
+  ],
+  "value_flags": [
+   {
+    "stat": "#% to all Maximum Elemental Resistances",
+    "key": "stat_1978899297"
+   },
+   {
+    "stat": "#% to Maximum Fire Resistance",
+    "key": "stat_4095671657"
+   },
+   {
+    "stat": "#% to Maximum Cold Resistance",
+    "key": "stat_3676141501"
+   },
+   {
+    "stat": "#% to Maximum Lightning Resistance",
+    "key": "stat_1011760251"
+   },
+   {
+    "stat": "#% to Maximum Chaos Resistance",
+    "key": "stat_1301765461"
+   },
+   {
+    "stat": "# to Level of all Skills",
+    "key": "stat_4283407333"
+   }
+  ]
+ },
+ "weapon.twosword": {
+  "kind": "martial",
+  "price_mods": [
+   {
+    "stat": "#% increased Physical Damage",
+    "key": "stat_1509134228",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "170-179 (T1 ilvl 82); hybrid %phys+accuracy 75-79 (ilvl 81)",
+    "note": "local; T3 135-154 still counts toward pdps"
+   },
+   {
+    "stat": "Adds # to # Physical Damage",
+    "key": "stat_1940865751",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "34-51 to 58-86 (T1 ilvl 75)",
+    "note": "local"
+   },
+   {
+    "stat": "#% increased Attack Speed",
+    "key": "stat_210067635",
+    "min_tier": 2,
+    "weight": 2.5,
+    "top": "26-28%",
+    "note": "local"
+   },
+   {
+    "stat": "#% to Critical Hit Chance",
+    "key": "stat_518292764",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "local crit; 'increased' crit 57-66 at ilvl 73 (verify which line rolls in 1.0)"
+   },
+   {
+    "stat": "#% increased Critical Damage Bonus",
+    "key": "stat_3556824919",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "23-25 (ilvl 73)"
+   },
+   {
+    "stat": "Adds # to # Fire Damage",
+    "key": "stat_709508406",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "1H 88-101 to 133-154 / 2H 123-143 to 187-216 (ilvl 81)",
+    "note": "edps; matters for attack-elemental builds"
+   },
+   {
+    "stat": "Adds # to # Cold Damage",
+    "key": "stat_1037193709",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "1H 72-81 to 110-123 / 2H 102-114 to 154-173",
+    "note": "edps"
+   },
+   {
+    "stat": "Adds # to # Lightning Damage",
+    "key": "stat_3336890334",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "1H 1-12 to 202-234 / 2H 1-18 to 283-328",
+    "note": "edps"
+   },
+   {
+    "stat": "#% increased Elemental Damage with Attacks",
+    "key": "stat_387439868",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "1H 87-100 / 2H 120-139",
+    "note": "edps"
+   },
+   {
+    "stat": "# to Level of all Melee Skills",
+    "key": "stat_9187492",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "+5 (T1 ilvl 81)",
+    "note": "suffix; +top or top-1 alone can carry 1 div"
+   }
+  ],
+  "thresholds": {
+   "pdps_ceiling_q20": 1000,
+   "pdps_vendor_below": 550,
+   "pdps_5ex": 600,
+   "pdps_div": 720,
+   "pdps_5div": 850,
+   "min_ilvl_for_div": 75,
+   "basis": "share of class ceiling at 20% quality: <55% trash, 60% ~5ex, 72% ~1div, 85%+useful suffix ~5div (derived, verify)"
+  },
+  "filler": [
+   {
+    "stat": "# to Accuracy Rating",
+    "key": "stat_691932474"
+   },
+   {
+    "stat": "#% increased Light Radius",
+    "key": "stat_1263695895"
+   },
+   {
+    "stat": "Gain # Life per enemy killed",
+    "key": "stat_3695891184"
+   },
+   {
+    "stat": "Gain # Life per Enemy Hit with Attacks",
+    "key": "stat_2797971005"
+   },
+   {
+    "stat": "# to Strength",
+    "key": "stat_4080418644"
+   },
+   {
+    "stat": "# to Dexterity",
+    "key": "stat_3261801346"
+   },
+   {
+    "stat": "# to Intelligence",
+    "key": "stat_328541901"
+   },
+   {
+    "stat": "Recover #% of maximum Life on Kill",
+    "key": "stat_2023107756"
+   },
+   {
+    "stat": "Recover #% of maximum Mana on Kill",
+    "key": "stat_1604736568"
+   },
+   {
+    "stat": "#% increased Stun Threshold",
+    "key": "stat_680068163"
+   }
+  ],
+  "demand": "very high (Master at Arms ~24% of ladder, Cyclone/Eviscerate) (verify)"
+ },
+ "weapon.twomace": {
+  "kind": "martial",
+  "price_mods": [
+   {
+    "stat": "#% increased Physical Damage",
+    "key": "stat_1509134228",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "170-179 (T1 ilvl 82); hybrid %phys+accuracy 75-79 (ilvl 81)",
+    "note": "local; T3 135-154 still counts toward pdps"
+   },
+   {
+    "stat": "Adds # to # Physical Damage",
+    "key": "stat_1940865751",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "34-51 to 58-86 (T1 ilvl 75)",
+    "note": "local"
+   },
+   {
+    "stat": "#% increased Attack Speed",
+    "key": "stat_210067635",
+    "min_tier": 2,
+    "weight": 2.5,
+    "top": "26-28%",
+    "note": "local"
+   },
+   {
+    "stat": "#% to Critical Hit Chance",
+    "key": "stat_518292764",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "local crit; 'increased' crit 57-66 at ilvl 73 (verify which line rolls in 1.0)"
+   },
+   {
+    "stat": "#% increased Critical Damage Bonus",
+    "key": "stat_3556824919",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "23-25 (ilvl 73)"
+   },
+   {
+    "stat": "Adds # to # Fire Damage",
+    "key": "stat_709508406",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "1H 88-101 to 133-154 / 2H 123-143 to 187-216 (ilvl 81)",
+    "note": "edps; matters for attack-elemental builds"
+   },
+   {
+    "stat": "Adds # to # Cold Damage",
+    "key": "stat_1037193709",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "1H 72-81 to 110-123 / 2H 102-114 to 154-173",
+    "note": "edps"
+   },
+   {
+    "stat": "Adds # to # Lightning Damage",
+    "key": "stat_3336890334",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "1H 1-12 to 202-234 / 2H 1-18 to 283-328",
+    "note": "edps"
+   },
+   {
+    "stat": "#% increased Elemental Damage with Attacks",
+    "key": "stat_387439868",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "1H 87-100 / 2H 120-139",
+    "note": "edps"
+   },
+   {
+    "stat": "# to Level of all Melee Skills",
+    "key": "stat_9187492",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "+5 (T1 ilvl 81)",
+    "note": "suffix; +top or top-1 alone can carry 1 div"
+   }
+  ],
+  "thresholds": {
+   "pdps_ceiling_q20": 1000,
+   "pdps_vendor_below": 550,
+   "pdps_5ex": 600,
+   "pdps_div": 720,
+   "pdps_5div": 850,
+   "min_ilvl_for_div": 75,
+   "basis": "share of class ceiling at 20% quality: <55% trash, 60% ~5ex, 72% ~1div, 85%+useful suffix ~5div (derived, verify)"
+  },
+  "filler": [
+   {
+    "stat": "# to Accuracy Rating",
+    "key": "stat_691932474"
+   },
+   {
+    "stat": "#% increased Light Radius",
+    "key": "stat_1263695895"
+   },
+   {
+    "stat": "Gain # Life per enemy killed",
+    "key": "stat_3695891184"
+   },
+   {
+    "stat": "Gain # Life per Enemy Hit with Attacks",
+    "key": "stat_2797971005"
+   },
+   {
+    "stat": "# to Strength",
+    "key": "stat_4080418644"
+   },
+   {
+    "stat": "# to Dexterity",
+    "key": "stat_3261801346"
+   },
+   {
+    "stat": "# to Intelligence",
+    "key": "stat_328541901"
+   },
+   {
+    "stat": "Recover #% of maximum Life on Kill",
+    "key": "stat_2023107756"
+   },
+   {
+    "stat": "Recover #% of maximum Mana on Kill",
+    "key": "stat_1604736568"
+   },
+   {
+    "stat": "#% increased Stun Threshold",
+    "key": "stat_680068163"
+   }
+  ],
+  "demand": "high (Titan slam/earthquake)",
+  "note": "ceiling assumed like 2H sword (verify)"
+ },
+ "weapon.twoaxe": {
+  "kind": "martial",
+  "price_mods": [
+   {
+    "stat": "#% increased Physical Damage",
+    "key": "stat_1509134228",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "170-179 (T1 ilvl 82); hybrid %phys+accuracy 75-79 (ilvl 81)",
+    "note": "local; T3 135-154 still counts toward pdps"
+   },
+   {
+    "stat": "Adds # to # Physical Damage",
+    "key": "stat_1940865751",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "34-51 to 58-86 (T1 ilvl 75)",
+    "note": "local"
+   },
+   {
+    "stat": "#% increased Attack Speed",
+    "key": "stat_210067635",
+    "min_tier": 2,
+    "weight": 2.5,
+    "top": "26-28%",
+    "note": "local"
+   },
+   {
+    "stat": "#% to Critical Hit Chance",
+    "key": "stat_518292764",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "local crit; 'increased' crit 57-66 at ilvl 73 (verify which line rolls in 1.0)"
+   },
+   {
+    "stat": "#% increased Critical Damage Bonus",
+    "key": "stat_3556824919",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "23-25 (ilvl 73)"
+   },
+   {
+    "stat": "Adds # to # Fire Damage",
+    "key": "stat_709508406",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "1H 88-101 to 133-154 / 2H 123-143 to 187-216 (ilvl 81)",
+    "note": "edps; matters for attack-elemental builds"
+   },
+   {
+    "stat": "Adds # to # Cold Damage",
+    "key": "stat_1037193709",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "1H 72-81 to 110-123 / 2H 102-114 to 154-173",
+    "note": "edps"
+   },
+   {
+    "stat": "Adds # to # Lightning Damage",
+    "key": "stat_3336890334",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "1H 1-12 to 202-234 / 2H 1-18 to 283-328",
+    "note": "edps"
+   },
+   {
+    "stat": "#% increased Elemental Damage with Attacks",
+    "key": "stat_387439868",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "1H 87-100 / 2H 120-139",
+    "note": "edps"
+   },
+   {
+    "stat": "# to Level of all Melee Skills",
+    "key": "stat_9187492",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "+5 (verify) (T1 ilvl 81)",
+    "note": "suffix; +top or top-1 alone can carry 1 div"
+   }
+  ],
+  "thresholds": {
+   "pdps_ceiling_q20": 1000,
+   "pdps_vendor_below": 550,
+   "pdps_5ex": 600,
+   "pdps_div": 720,
+   "pdps_5div": 850,
+   "min_ilvl_for_div": 75,
+   "basis": "share of class ceiling at 20% quality: <55% trash, 60% ~5ex, 72% ~1div, 85%+useful suffix ~5div (derived, verify)"
+  },
+  "filler": [
+   {
+    "stat": "# to Accuracy Rating",
+    "key": "stat_691932474"
+   },
+   {
+    "stat": "#% increased Light Radius",
+    "key": "stat_1263695895"
+   },
+   {
+    "stat": "Gain # Life per enemy killed",
+    "key": "stat_3695891184"
+   },
+   {
+    "stat": "Gain # Life per Enemy Hit with Attacks",
+    "key": "stat_2797971005"
+   },
+   {
+    "stat": "# to Strength",
+    "key": "stat_4080418644"
+   },
+   {
+    "stat": "# to Dexterity",
+    "key": "stat_3261801346"
+   },
+   {
+    "stat": "# to Intelligence",
+    "key": "stat_328541901"
+   },
+   {
+    "stat": "Recover #% of maximum Life on Kill",
+    "key": "stat_2023107756"
+   },
+   {
+    "stat": "Recover #% of maximum Mana on Kill",
+    "key": "stat_1604736568"
+   },
+   {
+    "stat": "#% increased Stun Threshold",
+    "key": "stat_680068163"
+   }
+  ],
+  "demand": "low",
+  "note": "not researched directly; 2H ladder assumed (verify)"
+ },
+ "weapon.warstaff": {
+  "kind": "martial",
+  "price_mods": [
+   {
+    "stat": "#% increased Physical Damage",
+    "key": "stat_1509134228",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "170-179 (T1 ilvl 82); hybrid %phys+accuracy 75-79 (ilvl 81)",
+    "note": "local; T3 135-154 still counts toward pdps"
+   },
+   {
+    "stat": "Adds # to # Physical Damage",
+    "key": "stat_1940865751",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "34-51 to 58-86 (T1 ilvl 75)",
+    "note": "local"
+   },
+   {
+    "stat": "#% increased Attack Speed",
+    "key": "stat_210067635",
+    "min_tier": 2,
+    "weight": 2.5,
+    "top": "26-28%",
+    "note": "local"
+   },
+   {
+    "stat": "#% to Critical Hit Chance",
+    "key": "stat_518292764",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "local crit; 'increased' crit 57-66 at ilvl 73 (verify which line rolls in 1.0)"
+   },
+   {
+    "stat": "#% increased Critical Damage Bonus",
+    "key": "stat_3556824919",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "23-25 (ilvl 73)"
+   },
+   {
+    "stat": "Adds # to # Fire Damage",
+    "key": "stat_709508406",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "1H 88-101 to 133-154 / 2H 123-143 to 187-216 (ilvl 81)",
+    "note": "edps; matters for attack-elemental builds"
+   },
+   {
+    "stat": "Adds # to # Cold Damage",
+    "key": "stat_1037193709",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "1H 72-81 to 110-123 / 2H 102-114 to 154-173",
+    "note": "edps"
+   },
+   {
+    "stat": "Adds # to # Lightning Damage",
+    "key": "stat_3336890334",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "1H 1-12 to 202-234 / 2H 1-18 to 283-328",
+    "note": "edps"
+   },
+   {
+    "stat": "#% increased Elemental Damage with Attacks",
+    "key": "stat_387439868",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "1H 87-100 / 2H 120-139",
+    "note": "edps"
+   },
+   {
+    "stat": "# to Level of all Melee Skills",
+    "key": "stat_9187492",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "+5 (T1 ilvl 81)",
+    "note": "suffix; +top or top-1 alone can carry 1 div"
+   }
+  ],
+  "thresholds": {
+   "pdps_ceiling_q20": 950,
+   "pdps_vendor_below": 520,
+   "pdps_5ex": 570,
+   "pdps_div": 680,
+   "pdps_5div": 810,
+   "min_ilvl_for_div": 75,
+   "basis": "share of class ceiling at 20% quality: <55% trash, 60% ~5ex, 72% ~1div, 85%+useful suffix ~5div (derived, verify)"
+  },
+  "filler": [
+   {
+    "stat": "# to Accuracy Rating",
+    "key": "stat_691932474"
+   },
+   {
+    "stat": "#% increased Light Radius",
+    "key": "stat_1263695895"
+   },
+   {
+    "stat": "Gain # Life per enemy killed",
+    "key": "stat_3695891184"
+   },
+   {
+    "stat": "Gain # Life per Enemy Hit with Attacks",
+    "key": "stat_2797971005"
+   },
+   {
+    "stat": "# to Strength",
+    "key": "stat_4080418644"
+   },
+   {
+    "stat": "# to Dexterity",
+    "key": "stat_3261801346"
+   },
+   {
+    "stat": "# to Intelligence",
+    "key": "stat_328541901"
+   },
+   {
+    "stat": "Recover #% of maximum Life on Kill",
+    "key": "stat_2023107756"
+   },
+   {
+    "stat": "Recover #% of maximum Mana on Kill",
+    "key": "stat_1604736568"
+   },
+   {
+    "stat": "#% increased Stun Threshold",
+    "key": "stat_680068163"
+   }
+  ],
+  "demand": "medium (Whirling Assault)",
+  "note": "1.0 cut T1 flat phys; 0.x pdps benchmarks overstate"
+ },
+ "weapon.crossbow": {
+  "kind": "martial",
+  "price_mods": [
+   {
+    "stat": "#% increased Physical Damage",
+    "key": "stat_1509134228",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "170-179 (T1 ilvl 82); hybrid %phys+accuracy 75-79 (ilvl 81)",
+    "note": "local; T3 135-154 still counts toward pdps"
+   },
+   {
+    "stat": "Adds # to # Physical Damage",
+    "key": "stat_1940865751",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "34-51 to 58-86 (T1 ilvl 75)",
+    "note": "local"
+   },
+   {
+    "stat": "#% increased Attack Speed",
+    "key": "stat_210067635",
+    "min_tier": 2,
+    "weight": 2.5,
+    "top": "17-19%",
+    "note": "local"
+   },
+   {
+    "stat": "#% to Critical Hit Chance",
+    "key": "stat_518292764",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "local crit; 'increased' crit 57-66 at ilvl 73 (verify which line rolls in 1.0)"
+   },
+   {
+    "stat": "#% increased Critical Damage Bonus",
+    "key": "stat_3556824919",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "23-25 (ilvl 73)"
+   },
+   {
+    "stat": "Adds # to # Fire Damage",
+    "key": "stat_709508406",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "1H 88-101 to 133-154 / 2H 123-143 to 187-216 (ilvl 81)",
+    "note": "edps; matters for attack-elemental builds"
+   },
+   {
+    "stat": "Adds # to # Cold Damage",
+    "key": "stat_1037193709",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "1H 72-81 to 110-123 / 2H 102-114 to 154-173",
+    "note": "edps"
+   },
+   {
+    "stat": "Adds # to # Lightning Damage",
+    "key": "stat_3336890334",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "1H 1-12 to 202-234 / 2H 1-18 to 283-328",
+    "note": "edps"
+   },
+   {
+    "stat": "#% increased Elemental Damage with Attacks",
+    "key": "stat_387439868",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "1H 87-100 / 2H 120-139",
+    "note": "edps"
+   },
+   {
+    "stat": "# to Level of all Projectile Skills",
+    "key": "stat_1202301673",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "+5 (T1 ilvl 81)",
+    "note": "suffix"
+   },
+   {
+    "stat": "Loads # additional bolts",
+    "key": "stat_1967051901",
+    "min_tier": 2,
+    "weight": 2.5,
+    "top": "+2 (ilvl 82), +1 (55)",
+    "note": "price driver alone"
+   },
+   {
+    "stat": "#% increased Damage with Crossbows",
+    "key": "stat_427684353",
+    "min_tier": 2,
+    "weight": 0.5
+   }
+  ],
+  "thresholds": {
+   "pdps_ceiling_q20": 985,
+   "pdps_vendor_below": 540,
+   "pdps_5ex": 590,
+   "pdps_div": 710,
+   "pdps_5div": 840,
+   "min_ilvl_for_div": 75,
+   "basis": "share of class ceiling at 20% quality: <55% trash, 60% ~5ex, 72% ~1div, 85%+useful suffix ~5div (derived, verify)"
+  },
+  "filler": [
+   {
+    "stat": "# to Accuracy Rating",
+    "key": "stat_691932474"
+   },
+   {
+    "stat": "#% increased Light Radius",
+    "key": "stat_1263695895"
+   },
+   {
+    "stat": "Gain # Life per enemy killed",
+    "key": "stat_3695891184"
+   },
+   {
+    "stat": "Gain # Life per Enemy Hit with Attacks",
+    "key": "stat_2797971005"
+   },
+   {
+    "stat": "# to Strength",
+    "key": "stat_4080418644"
+   },
+   {
+    "stat": "# to Dexterity",
+    "key": "stat_3261801346"
+   },
+   {
+    "stat": "# to Intelligence",
+    "key": "stat_328541901"
+   },
+   {
+    "stat": "Recover #% of maximum Life on Kill",
+    "key": "stat_2023107756"
+   },
+   {
+    "stat": "Recover #% of maximum Mana on Kill",
+    "key": "stat_1604736568"
+   },
+   {
+    "stat": "#% increased Stun Threshold",
+    "key": "stat_680068163"
+   }
+  ],
+  "demand": "very high (Gemling, Tactician, Incendiary/Permafrost/Stormblast)"
+ },
+ "weapon.bow": {
+  "kind": "martial",
+  "price_mods": [
+   {
+    "stat": "#% increased Physical Damage",
+    "key": "stat_1509134228",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "170-179 (T1 ilvl 82); hybrid %phys+accuracy 75-79 (ilvl 81)",
+    "note": "local; T3 135-154 still counts toward pdps"
+   },
+   {
+    "stat": "Adds # to # Physical Damage",
+    "key": "stat_1940865751",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "26-39 to 44-66 (T1 ilvl 75)",
+    "note": "local"
+   },
+   {
+    "stat": "#% increased Attack Speed",
+    "key": "stat_210067635",
+    "min_tier": 2,
+    "weight": 2.5,
+    "top": "17-19%",
+    "note": "local"
+   },
+   {
+    "stat": "#% to Critical Hit Chance",
+    "key": "stat_518292764",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "local crit; 'increased' crit 57-66 at ilvl 73 (verify which line rolls in 1.0)"
+   },
+   {
+    "stat": "#% increased Critical Damage Bonus",
+    "key": "stat_3556824919",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "23-25 (ilvl 73)"
+   },
+   {
+    "stat": "Adds # to # Fire Damage",
+    "key": "stat_709508406",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "1H 88-101 to 133-154 / 2H 123-143 to 187-216 (ilvl 81)",
+    "note": "edps; matters for attack-elemental builds"
+   },
+   {
+    "stat": "Adds # to # Cold Damage",
+    "key": "stat_1037193709",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "1H 72-81 to 110-123 / 2H 102-114 to 154-173",
+    "note": "edps"
+   },
+   {
+    "stat": "Adds # to # Lightning Damage",
+    "key": "stat_3336890334",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "1H 1-12 to 202-234 / 2H 1-18 to 283-328",
+    "note": "edps"
+   },
+   {
+    "stat": "#% increased Elemental Damage with Attacks",
+    "key": "stat_387439868",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "1H 87-100 / 2H 120-139",
+    "note": "edps"
+   },
+   {
+    "stat": "# to Level of all Projectile Skills",
+    "key": "stat_1202301673",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "+4 (+5 per poe2wiki/Game8, verify) (T1 ilvl 81)",
+    "note": "suffix"
+   },
+   {
+    "stat": "#% Surpassing chance to fire an additional Projectile",
+    "key": "stat_1347539079",
+    "min_tier": 2,
+    "weight": 2.5,
+    "top": "175-200% (ilvl 82), 125-150 (66)"
+   },
+   {
+    "stat": "Bow Attacks fire # additional Arrows",
+    "key": "stat_3885405204",
+    "min_tier": 1,
+    "weight": 3,
+    "top": "corruption enchant / special",
+    "note": "corrupted +1 arrow is a big plus"
+   }
+  ],
+  "thresholds": {
+   "pdps_ceiling_q20": 645,
+   "pdps_vendor_below": 350,
+   "pdps_5ex": 390,
+   "pdps_div": 460,
+   "pdps_5div": 550,
+   "min_ilvl_for_div": 75,
+   "basis": "share of class ceiling at 20% quality: <55% trash, 60% ~5ex, 72% ~1div, 85%+useful suffix ~5div (derived, verify)"
+  },
+  "filler": [
+   {
+    "stat": "# to Accuracy Rating",
+    "key": "stat_691932474"
+   },
+   {
+    "stat": "#% increased Light Radius",
+    "key": "stat_1263695895"
+   },
+   {
+    "stat": "Gain # Life per enemy killed",
+    "key": "stat_3695891184"
+   },
+   {
+    "stat": "Gain # Life per Enemy Hit with Attacks",
+    "key": "stat_2797971005"
+   },
+   {
+    "stat": "# to Strength",
+    "key": "stat_4080418644"
+   },
+   {
+    "stat": "# to Dexterity",
+    "key": "stat_3261801346"
+   },
+   {
+    "stat": "# to Intelligence",
+    "key": "stat_328541901"
+   },
+   {
+    "stat": "Recover #% of maximum Life on Kill",
+    "key": "stat_2023107756"
+   },
+   {
+    "stat": "Recover #% of maximum Mana on Kill",
+    "key": "stat_1604736568"
+   },
+   {
+    "stat": "#% increased Stun Threshold",
+    "key": "stat_680068163"
+   }
+  ],
+  "demand": "very high (Deadeye Ice Shot/Lightning Arrow, Chayula/Pathfinder poison)"
+ },
+ "weapon.onesword": {
+  "kind": "martial",
+  "price_mods": [
+   {
+    "stat": "#% increased Physical Damage",
+    "key": "stat_1509134228",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "170-179 (T1 ilvl 82); hybrid %phys+accuracy 75-79 (ilvl 81)",
+    "note": "local; T3 135-154 still counts toward pdps"
+   },
+   {
+    "stat": "Adds # to # Physical Damage",
+    "key": "stat_1940865751",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "26-39 to 44-66 (T1 ilvl 75)",
+    "note": "local"
+   },
+   {
+    "stat": "#% increased Attack Speed",
+    "key": "stat_210067635",
+    "min_tier": 2,
+    "weight": 2.5,
+    "top": "26-28%",
+    "note": "local"
+   },
+   {
+    "stat": "#% to Critical Hit Chance",
+    "key": "stat_518292764",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "local crit; 'increased' crit 57-66 at ilvl 73 (verify which line rolls in 1.0)"
+   },
+   {
+    "stat": "#% increased Critical Damage Bonus",
+    "key": "stat_3556824919",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "23-25 (ilvl 73)"
+   },
+   {
+    "stat": "Adds # to # Fire Damage",
+    "key": "stat_709508406",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "1H 88-101 to 133-154 / 2H 123-143 to 187-216 (ilvl 81)",
+    "note": "edps; matters for attack-elemental builds"
+   },
+   {
+    "stat": "Adds # to # Cold Damage",
+    "key": "stat_1037193709",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "1H 72-81 to 110-123 / 2H 102-114 to 154-173",
+    "note": "edps"
+   },
+   {
+    "stat": "Adds # to # Lightning Damage",
+    "key": "stat_3336890334",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "1H 1-12 to 202-234 / 2H 1-18 to 283-328",
+    "note": "edps"
+   },
+   {
+    "stat": "#% increased Elemental Damage with Attacks",
+    "key": "stat_387439868",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "1H 87-100 / 2H 120-139",
+    "note": "edps"
+   },
+   {
+    "stat": "# to Level of all Melee Skills",
+    "key": "stat_9187492",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "+4 (T1 ilvl 81)",
+    "note": "suffix; +top or top-1 alone can carry 1 div"
+   }
+  ],
+  "thresholds": {
+   "pdps_ceiling_q20": 820,
+   "pdps_vendor_below": 450,
+   "pdps_5ex": 490,
+   "pdps_div": 590,
+   "pdps_5div": 700,
+   "min_ilvl_for_div": 75,
+   "basis": "share of class ceiling at 20% quality: <55% trash, 60% ~5ex, 72% ~1div, 85%+useful suffix ~5div (derived, verify)"
+  },
+  "filler": [
+   {
+    "stat": "# to Accuracy Rating",
+    "key": "stat_691932474"
+   },
+   {
+    "stat": "#% increased Light Radius",
+    "key": "stat_1263695895"
+   },
+   {
+    "stat": "Gain # Life per enemy killed",
+    "key": "stat_3695891184"
+   },
+   {
+    "stat": "Gain # Life per Enemy Hit with Attacks",
+    "key": "stat_2797971005"
+   },
+   {
+    "stat": "# to Strength",
+    "key": "stat_4080418644"
+   },
+   {
+    "stat": "# to Dexterity",
+    "key": "stat_3261801346"
+   },
+   {
+    "stat": "# to Intelligence",
+    "key": "stat_328541901"
+   },
+   {
+    "stat": "Recover #% of maximum Life on Kill",
+    "key": "stat_2023107756"
+   },
+   {
+    "stat": "Recover #% of maximum Mana on Kill",
+    "key": "stat_1604736568"
+   },
+   {
+    "stat": "#% increased Stun Threshold",
+    "key": "stat_680068163"
+   }
+  ],
+  "demand": "very high (Master at Arms)",
+  "note": "1H base damage figures looked high (verify ceiling)"
+ },
+ "weapon.dagger": {
+  "kind": "martial",
+  "price_mods": [
+   {
+    "stat": "#% increased Physical Damage",
+    "key": "stat_1509134228",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "170-179 (T1 ilvl 82); hybrid %phys+accuracy 75-79 (ilvl 81)",
+    "note": "local; T3 135-154 still counts toward pdps"
+   },
+   {
+    "stat": "Adds # to # Physical Damage",
+    "key": "stat_1940865751",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "26-39 to 44-66 (T1 ilvl 75)",
+    "note": "local"
+   },
+   {
+    "stat": "#% increased Attack Speed",
+    "key": "stat_210067635",
+    "min_tier": 2,
+    "weight": 2.5,
+    "top": "26-28%",
+    "note": "local"
+   },
+   {
+    "stat": "#% to Critical Hit Chance",
+    "key": "stat_518292764",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "local crit; 'increased' crit 57-66 at ilvl 73 (verify which line rolls in 1.0)"
+   },
+   {
+    "stat": "#% increased Critical Damage Bonus",
+    "key": "stat_3556824919",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "23-25 (ilvl 73)"
+   },
+   {
+    "stat": "Adds # to # Fire Damage",
+    "key": "stat_709508406",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "1H 88-101 to 133-154 / 2H 123-143 to 187-216 (ilvl 81)",
+    "note": "edps; matters for attack-elemental builds"
+   },
+   {
+    "stat": "Adds # to # Cold Damage",
+    "key": "stat_1037193709",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "1H 72-81 to 110-123 / 2H 102-114 to 154-173",
+    "note": "edps"
+   },
+   {
+    "stat": "Adds # to # Lightning Damage",
+    "key": "stat_3336890334",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "1H 1-12 to 202-234 / 2H 1-18 to 283-328",
+    "note": "edps"
+   },
+   {
+    "stat": "#% increased Elemental Damage with Attacks",
+    "key": "stat_387439868",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "1H 87-100 / 2H 120-139",
+    "note": "edps"
+   },
+   {
+    "stat": "# to Level of all Melee Skills",
+    "key": "stat_9187492",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "+4 (T1 ilvl 81)",
+    "note": "suffix; +top or top-1 alone can carry 1 div"
+   }
+  ],
+  "thresholds": {
+   "pdps_ceiling_q20": 820,
+   "pdps_vendor_below": 450,
+   "pdps_5ex": 490,
+   "pdps_div": 590,
+   "pdps_5div": 700,
+   "min_ilvl_for_div": 75,
+   "basis": "share of class ceiling at 20% quality: <55% trash, 60% ~5ex, 72% ~1div, 85%+useful suffix ~5div (derived, verify)"
+  },
+  "filler": [
+   {
+    "stat": "# to Accuracy Rating",
+    "key": "stat_691932474"
+   },
+   {
+    "stat": "#% increased Light Radius",
+    "key": "stat_1263695895"
+   },
+   {
+    "stat": "Gain # Life per enemy killed",
+    "key": "stat_3695891184"
+   },
+   {
+    "stat": "Gain # Life per Enemy Hit with Attacks",
+    "key": "stat_2797971005"
+   },
+   {
+    "stat": "# to Strength",
+    "key": "stat_4080418644"
+   },
+   {
+    "stat": "# to Dexterity",
+    "key": "stat_3261801346"
+   },
+   {
+    "stat": "# to Intelligence",
+    "key": "stat_328541901"
+   },
+   {
+    "stat": "Recover #% of maximum Life on Kill",
+    "key": "stat_2023107756"
+   },
+   {
+    "stat": "Recover #% of maximum Mana on Kill",
+    "key": "stat_1604736568"
+   },
+   {
+    "stat": "#% increased Stun Threshold",
+    "key": "stat_680068163"
+   }
+  ],
+  "demand": "high (Chayula, Assassin, Infiltrator)"
+ },
+ "weapon.claw": {
+  "kind": "martial",
+  "price_mods": [
+   {
+    "stat": "#% increased Physical Damage",
+    "key": "stat_1509134228",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "170-179 (T1 ilvl 82); hybrid %phys+accuracy 75-79 (ilvl 81)",
+    "note": "local; T3 135-154 still counts toward pdps"
+   },
+   {
+    "stat": "Adds # to # Physical Damage",
+    "key": "stat_1940865751",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "26-39 to 44-66 (T1 ilvl 75)",
+    "note": "local"
+   },
+   {
+    "stat": "#% increased Attack Speed",
+    "key": "stat_210067635",
+    "min_tier": 2,
+    "weight": 2.5,
+    "top": "26-28%",
+    "note": "local"
+   },
+   {
+    "stat": "#% to Critical Hit Chance",
+    "key": "stat_518292764",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "local crit; 'increased' crit 57-66 at ilvl 73 (verify which line rolls in 1.0)"
+   },
+   {
+    "stat": "#% increased Critical Damage Bonus",
+    "key": "stat_3556824919",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "23-25 (ilvl 73)"
+   },
+   {
+    "stat": "Adds # to # Fire Damage",
+    "key": "stat_709508406",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "1H 88-101 to 133-154 / 2H 123-143 to 187-216 (ilvl 81)",
+    "note": "edps; matters for attack-elemental builds"
+   },
+   {
+    "stat": "Adds # to # Cold Damage",
+    "key": "stat_1037193709",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "1H 72-81 to 110-123 / 2H 102-114 to 154-173",
+    "note": "edps"
+   },
+   {
+    "stat": "Adds # to # Lightning Damage",
+    "key": "stat_3336890334",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "1H 1-12 to 202-234 / 2H 1-18 to 283-328",
+    "note": "edps"
+   },
+   {
+    "stat": "#% increased Elemental Damage with Attacks",
+    "key": "stat_387439868",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "1H 87-100 / 2H 120-139",
+    "note": "edps"
+   },
+   {
+    "stat": "# to Level of all Melee Skills",
+    "key": "stat_9187492",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "+4 (verify) (T1 ilvl 81)",
+    "note": "suffix; +top or top-1 alone can carry 1 div"
+   }
+  ],
+  "thresholds": {
+   "pdps_ceiling_q20": 780,
+   "pdps_vendor_below": 430,
+   "pdps_5ex": 470,
+   "pdps_div": 560,
+   "pdps_5div": 660,
+   "min_ilvl_for_div": 75,
+   "basis": "share of class ceiling at 20% quality: <55% trash, 60% ~5ex, 72% ~1div, 85%+useful suffix ~5div (derived, verify)"
+  },
+  "filler": [
+   {
+    "stat": "# to Accuracy Rating",
+    "key": "stat_691932474"
+   },
+   {
+    "stat": "#% increased Light Radius",
+    "key": "stat_1263695895"
+   },
+   {
+    "stat": "Gain # Life per enemy killed",
+    "key": "stat_3695891184"
+   },
+   {
+    "stat": "Gain # Life per Enemy Hit with Attacks",
+    "key": "stat_2797971005"
+   },
+   {
+    "stat": "# to Strength",
+    "key": "stat_4080418644"
+   },
+   {
+    "stat": "# to Dexterity",
+    "key": "stat_3261801346"
+   },
+   {
+    "stat": "# to Intelligence",
+    "key": "stat_328541901"
+   },
+   {
+    "stat": "Recover #% of maximum Life on Kill",
+    "key": "stat_2023107756"
+   },
+   {
+    "stat": "Recover #% of maximum Mana on Kill",
+    "key": "stat_1604736568"
+   },
+   {
+    "stat": "#% increased Stun Threshold",
+    "key": "stat_680068163"
+   }
+  ],
+  "demand": "unknown",
+  "note": "claws may not exist in 1.0 (verify); dagger-like assumption"
+ },
+ "weapon.flail": {
+  "kind": "martial",
+  "price_mods": [
+   {
+    "stat": "#% increased Physical Damage",
+    "key": "stat_1509134228",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "170-179 (T1 ilvl 82); hybrid %phys+accuracy 75-79 (ilvl 81)",
+    "note": "local; T3 135-154 still counts toward pdps"
+   },
+   {
+    "stat": "Adds # to # Physical Damage",
+    "key": "stat_1940865751",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "26-39 to 44-66 (T1 ilvl 75)",
+    "note": "local"
+   },
+   {
+    "stat": "#% increased Attack Speed",
+    "key": "stat_210067635",
+    "min_tier": 2,
+    "weight": 2.5,
+    "top": "26-28%",
+    "note": "local"
+   },
+   {
+    "stat": "#% to Critical Hit Chance",
+    "key": "stat_518292764",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "local crit; 'increased' crit 57-66 at ilvl 73 (verify which line rolls in 1.0)"
+   },
+   {
+    "stat": "#% increased Critical Damage Bonus",
+    "key": "stat_3556824919",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "23-25 (ilvl 73)"
+   },
+   {
+    "stat": "Adds # to # Fire Damage",
+    "key": "stat_709508406",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "1H 88-101 to 133-154 / 2H 123-143 to 187-216 (ilvl 81)",
+    "note": "edps; matters for attack-elemental builds"
+   },
+   {
+    "stat": "Adds # to # Cold Damage",
+    "key": "stat_1037193709",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "1H 72-81 to 110-123 / 2H 102-114 to 154-173",
+    "note": "edps"
+   },
+   {
+    "stat": "Adds # to # Lightning Damage",
+    "key": "stat_3336890334",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "1H 1-12 to 202-234 / 2H 1-18 to 283-328",
+    "note": "edps"
+   },
+   {
+    "stat": "#% increased Elemental Damage with Attacks",
+    "key": "stat_387439868",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "1H 87-100 / 2H 120-139",
+    "note": "edps"
+   },
+   {
+    "stat": "# to Level of all Melee Skills",
+    "key": "stat_9187492",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "+4 (T1 ilvl 81)",
+    "note": "suffix; +top or top-1 alone can carry 1 div"
+   }
+  ],
+  "thresholds": {
+   "pdps_ceiling_q20": 710,
+   "pdps_vendor_below": 390,
+   "pdps_5ex": 430,
+   "pdps_div": 510,
+   "pdps_5div": 600,
+   "min_ilvl_for_div": 75,
+   "basis": "share of class ceiling at 20% quality: <55% trash, 60% ~5ex, 72% ~1div, 85%+useful suffix ~5div (derived, verify)"
+  },
+  "filler": [
+   {
+    "stat": "# to Accuracy Rating",
+    "key": "stat_691932474"
+   },
+   {
+    "stat": "#% increased Light Radius",
+    "key": "stat_1263695895"
+   },
+   {
+    "stat": "Gain # Life per enemy killed",
+    "key": "stat_3695891184"
+   },
+   {
+    "stat": "Gain # Life per Enemy Hit with Attacks",
+    "key": "stat_2797971005"
+   },
+   {
+    "stat": "# to Strength",
+    "key": "stat_4080418644"
+   },
+   {
+    "stat": "# to Dexterity",
+    "key": "stat_3261801346"
+   },
+   {
+    "stat": "# to Intelligence",
+    "key": "stat_328541901"
+   },
+   {
+    "stat": "Recover #% of maximum Life on Kill",
+    "key": "stat_2023107756"
+   },
+   {
+    "stat": "Recover #% of maximum Mana on Kill",
+    "key": "stat_1604736568"
+   },
+   {
+    "stat": "#% increased Stun Threshold",
+    "key": "stat_680068163"
+   }
+  ],
+  "demand": "low"
+ },
+ "weapon.oneaxe": {
+  "kind": "martial",
+  "price_mods": [
+   {
+    "stat": "#% increased Physical Damage",
+    "key": "stat_1509134228",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "170-179 (T1 ilvl 82); hybrid %phys+accuracy 75-79 (ilvl 81)",
+    "note": "local; T3 135-154 still counts toward pdps"
+   },
+   {
+    "stat": "Adds # to # Physical Damage",
+    "key": "stat_1940865751",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "26-39 to 44-66 (T1 ilvl 75)",
+    "note": "local"
+   },
+   {
+    "stat": "#% increased Attack Speed",
+    "key": "stat_210067635",
+    "min_tier": 2,
+    "weight": 2.5,
+    "top": "26-28%",
+    "note": "local"
+   },
+   {
+    "stat": "#% to Critical Hit Chance",
+    "key": "stat_518292764",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "local crit; 'increased' crit 57-66 at ilvl 73 (verify which line rolls in 1.0)"
+   },
+   {
+    "stat": "#% increased Critical Damage Bonus",
+    "key": "stat_3556824919",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "23-25 (ilvl 73)"
+   },
+   {
+    "stat": "Adds # to # Fire Damage",
+    "key": "stat_709508406",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "1H 88-101 to 133-154 / 2H 123-143 to 187-216 (ilvl 81)",
+    "note": "edps; matters for attack-elemental builds"
+   },
+   {
+    "stat": "Adds # to # Cold Damage",
+    "key": "stat_1037193709",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "1H 72-81 to 110-123 / 2H 102-114 to 154-173",
+    "note": "edps"
+   },
+   {
+    "stat": "Adds # to # Lightning Damage",
+    "key": "stat_3336890334",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "1H 1-12 to 202-234 / 2H 1-18 to 283-328",
+    "note": "edps"
+   },
+   {
+    "stat": "#% increased Elemental Damage with Attacks",
+    "key": "stat_387439868",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "1H 87-100 / 2H 120-139",
+    "note": "edps"
+   },
+   {
+    "stat": "# to Level of all Melee Skills",
+    "key": "stat_9187492",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "+4 (verify) (T1 ilvl 81)",
+    "note": "suffix; +top or top-1 alone can carry 1 div"
+   }
+  ],
+  "thresholds": {
+   "pdps_ceiling_q20": 800,
+   "pdps_vendor_below": 440,
+   "pdps_5ex": 480,
+   "pdps_div": 580,
+   "pdps_5div": 680,
+   "min_ilvl_for_div": 75,
+   "basis": "share of class ceiling at 20% quality: <55% trash, 60% ~5ex, 72% ~1div, 85%+useful suffix ~5div (derived, verify)"
+  },
+  "filler": [
+   {
+    "stat": "# to Accuracy Rating",
+    "key": "stat_691932474"
+   },
+   {
+    "stat": "#% increased Light Radius",
+    "key": "stat_1263695895"
+   },
+   {
+    "stat": "Gain # Life per enemy killed",
+    "key": "stat_3695891184"
+   },
+   {
+    "stat": "Gain # Life per Enemy Hit with Attacks",
+    "key": "stat_2797971005"
+   },
+   {
+    "stat": "# to Strength",
+    "key": "stat_4080418644"
+   },
+   {
+    "stat": "# to Dexterity",
+    "key": "stat_3261801346"
+   },
+   {
+    "stat": "# to Intelligence",
+    "key": "stat_328541901"
+   },
+   {
+    "stat": "Recover #% of maximum Life on Kill",
+    "key": "stat_2023107756"
+   },
+   {
+    "stat": "Recover #% of maximum Mana on Kill",
+    "key": "stat_1604736568"
+   },
+   {
+    "stat": "#% increased Stun Threshold",
+    "key": "stat_680068163"
+   }
+  ],
+  "demand": "low",
+  "note": "not researched directly (verify)"
+ },
+ "weapon.onemace": {
+  "kind": "martial",
+  "price_mods": [
+   {
+    "stat": "#% increased Physical Damage",
+    "key": "stat_1509134228",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "170-179 (T1 ilvl 82); hybrid %phys+accuracy 75-79 (ilvl 81)",
+    "note": "local; T3 135-154 still counts toward pdps"
+   },
+   {
+    "stat": "Adds # to # Physical Damage",
+    "key": "stat_1940865751",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "26-39 to 44-66 (T1 ilvl 75)",
+    "note": "local"
+   },
+   {
+    "stat": "#% increased Attack Speed",
+    "key": "stat_210067635",
+    "min_tier": 2,
+    "weight": 2.5,
+    "top": "26-28%",
+    "note": "local"
+   },
+   {
+    "stat": "#% to Critical Hit Chance",
+    "key": "stat_518292764",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "local crit; 'increased' crit 57-66 at ilvl 73 (verify which line rolls in 1.0)"
+   },
+   {
+    "stat": "#% increased Critical Damage Bonus",
+    "key": "stat_3556824919",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "23-25 (ilvl 73)"
+   },
+   {
+    "stat": "Adds # to # Fire Damage",
+    "key": "stat_709508406",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "1H 88-101 to 133-154 / 2H 123-143 to 187-216 (ilvl 81)",
+    "note": "edps; matters for attack-elemental builds"
+   },
+   {
+    "stat": "Adds # to # Cold Damage",
+    "key": "stat_1037193709",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "1H 72-81 to 110-123 / 2H 102-114 to 154-173",
+    "note": "edps"
+   },
+   {
+    "stat": "Adds # to # Lightning Damage",
+    "key": "stat_3336890334",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "1H 1-12 to 202-234 / 2H 1-18 to 283-328",
+    "note": "edps"
+   },
+   {
+    "stat": "#% increased Elemental Damage with Attacks",
+    "key": "stat_387439868",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "1H 87-100 / 2H 120-139",
+    "note": "edps"
+   },
+   {
+    "stat": "# to Level of all Melee Skills",
+    "key": "stat_9187492",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "+4 (verify) (T1 ilvl 81)",
+    "note": "suffix; +top or top-1 alone can carry 1 div"
+   }
+  ],
+  "thresholds": {
+   "pdps_ceiling_q20": 800,
+   "pdps_vendor_below": 440,
+   "pdps_5ex": 480,
+   "pdps_div": 580,
+   "pdps_5div": 680,
+   "min_ilvl_for_div": 75,
+   "basis": "share of class ceiling at 20% quality: <55% trash, 60% ~5ex, 72% ~1div, 85%+useful suffix ~5div (derived, verify)"
+  },
+  "filler": [
+   {
+    "stat": "# to Accuracy Rating",
+    "key": "stat_691932474"
+   },
+   {
+    "stat": "#% increased Light Radius",
+    "key": "stat_1263695895"
+   },
+   {
+    "stat": "Gain # Life per enemy killed",
+    "key": "stat_3695891184"
+   },
+   {
+    "stat": "Gain # Life per Enemy Hit with Attacks",
+    "key": "stat_2797971005"
+   },
+   {
+    "stat": "# to Strength",
+    "key": "stat_4080418644"
+   },
+   {
+    "stat": "# to Dexterity",
+    "key": "stat_3261801346"
+   },
+   {
+    "stat": "# to Intelligence",
+    "key": "stat_328541901"
+   },
+   {
+    "stat": "Recover #% of maximum Life on Kill",
+    "key": "stat_2023107756"
+   },
+   {
+    "stat": "Recover #% of maximum Mana on Kill",
+    "key": "stat_1604736568"
+   },
+   {
+    "stat": "#% increased Stun Threshold",
+    "key": "stat_680068163"
+   }
+  ],
+  "demand": "low-medium",
+  "note": "not researched directly (verify)"
+ },
+ "weapon.spear": {
+  "kind": "martial",
+  "price_mods": [
+   {
+    "stat": "#% increased Physical Damage",
+    "key": "stat_1509134228",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "170-179 (T1 ilvl 82); hybrid %phys+accuracy 75-79 (ilvl 81)",
+    "note": "local; T3 135-154 still counts toward pdps"
+   },
+   {
+    "stat": "Adds # to # Physical Damage",
+    "key": "stat_1940865751",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "26-39 to 44-66 (T1 ilvl 75)",
+    "note": "local"
+   },
+   {
+    "stat": "#% increased Attack Speed",
+    "key": "stat_210067635",
+    "min_tier": 2,
+    "weight": 2.5,
+    "top": "26-28%",
+    "note": "local"
+   },
+   {
+    "stat": "#% to Critical Hit Chance",
+    "key": "stat_518292764",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "local crit; 'increased' crit 57-66 at ilvl 73 (verify which line rolls in 1.0)"
+   },
+   {
+    "stat": "#% increased Critical Damage Bonus",
+    "key": "stat_3556824919",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "23-25 (ilvl 73)"
+   },
+   {
+    "stat": "Adds # to # Fire Damage",
+    "key": "stat_709508406",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "1H 88-101 to 133-154 / 2H 123-143 to 187-216 (ilvl 81)",
+    "note": "edps; matters for attack-elemental builds"
+   },
+   {
+    "stat": "Adds # to # Cold Damage",
+    "key": "stat_1037193709",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "1H 72-81 to 110-123 / 2H 102-114 to 154-173",
+    "note": "edps"
+   },
+   {
+    "stat": "Adds # to # Lightning Damage",
+    "key": "stat_3336890334",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "1H 1-12 to 202-234 / 2H 1-18 to 283-328",
+    "note": "edps"
+   },
+   {
+    "stat": "#% increased Elemental Damage with Attacks",
+    "key": "stat_387439868",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "1H 87-100 / 2H 120-139",
+    "note": "edps"
+   },
+   {
+    "stat": "# to Level of all Melee Skills",
+    "key": "stat_9187492",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "+4 (T1 ilvl 81)",
+    "note": "suffix; +top or top-1 alone can carry 1 div"
+   },
+   {
+    "stat": "# to Level of all Projectile Skills",
+    "key": "stat_1202301673",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "+4 (T1 ilvl 81)",
+    "note": "suffix"
+   }
+  ],
+  "thresholds": {
+   "pdps_ceiling_q20": 780,
+   "pdps_vendor_below": 430,
+   "pdps_5ex": 470,
+   "pdps_div": 560,
+   "pdps_5div": 660,
+   "min_ilvl_for_div": 75,
+   "basis": "share of class ceiling at 20% quality: <55% trash, 60% ~5ex, 72% ~1div, 85%+useful suffix ~5div (derived, verify)"
+  },
+  "filler": [
+   {
+    "stat": "# to Accuracy Rating",
+    "key": "stat_691932474"
+   },
+   {
+    "stat": "#% increased Light Radius",
+    "key": "stat_1263695895"
+   },
+   {
+    "stat": "Gain # Life per enemy killed",
+    "key": "stat_3695891184"
+   },
+   {
+    "stat": "Gain # Life per Enemy Hit with Attacks",
+    "key": "stat_2797971005"
+   },
+   {
+    "stat": "# to Strength",
+    "key": "stat_4080418644"
+   },
+   {
+    "stat": "# to Dexterity",
+    "key": "stat_3261801346"
+   },
+   {
+    "stat": "# to Intelligence",
+    "key": "stat_328541901"
+   },
+   {
+    "stat": "Recover #% of maximum Life on Kill",
+    "key": "stat_2023107756"
+   },
+   {
+    "stat": "Recover #% of maximum Mana on Kill",
+    "key": "stat_1604736568"
+   },
+   {
+    "stat": "#% increased Stun Threshold",
+    "key": "stat_680068163"
+   }
+  ],
+  "demand": "medium (Lightning Spear Amazon, Spirit Walker)",
+  "note": "melee and projectile levels are mutually exclusive; ceiling guessed (verify)"
+ },
+ "weapon.talisman": {
+  "kind": "martial",
+  "note": "Talismans: no 1.0 research; treat with martial rules and trade check (verify)",
+  "price_mods": [],
+  "thresholds": {},
+  "filler": [
+   {
+    "stat": "# to Accuracy Rating",
+    "key": "stat_691932474"
+   },
+   {
+    "stat": "#% increased Light Radius",
+    "key": "stat_1263695895"
+   },
+   {
+    "stat": "Gain # Life per enemy killed",
+    "key": "stat_3695891184"
+   },
+   {
+    "stat": "Gain # Life per Enemy Hit with Attacks",
+    "key": "stat_2797971005"
+   },
+   {
+    "stat": "# to Strength",
+    "key": "stat_4080418644"
+   },
+   {
+    "stat": "# to Dexterity",
+    "key": "stat_3261801346"
+   },
+   {
+    "stat": "# to Intelligence",
+    "key": "stat_328541901"
+   },
+   {
+    "stat": "Recover #% of maximum Life on Kill",
+    "key": "stat_2023107756"
+   },
+   {
+    "stat": "Recover #% of maximum Mana on Kill",
+    "key": "stat_1604736568"
+   },
+   {
+    "stat": "#% increased Stun Threshold",
+    "key": "stat_680068163"
+   }
+  ],
+  "demand": "unknown"
+ },
+ "weapon.wand": {
+  "kind": "caster",
+  "price_mods": [
+   {
+    "stat": "# to Level of all Spell Skills",
+    "key": "stat_124131830",
+    "min_tier": 1,
+    "weight": 3,
+    "top": "+3 (ilvl 60); prefix in 1.0",
+    "note": "+3 all spells or +4 element = main price driver"
+   },
+   {
+    "stat": "# to Level of all Fire Spell Skills",
+    "key": "stat_591105508",
+    "min_tier": 2,
+    "weight": 2.5,
+    "top": "+4 (ilvl 75)"
+   },
+   {
+    "stat": "# to Level of all Cold Spell Skills",
+    "key": "stat_2254480358",
+    "min_tier": 2,
+    "weight": 2.5,
+    "top": "+4 (ilvl 75)"
+   },
+   {
+    "stat": "# to Level of all Lightning Spell Skills",
+    "key": "stat_1545858329",
+    "min_tier": 2,
+    "weight": 2.5,
+    "top": "+4 (ilvl 75)"
+   },
+   {
+    "stat": "# to Level of all Chaos Spell Skills",
+    "key": "stat_4226189338",
+    "min_tier": 2,
+    "weight": 2.5,
+    "top": "+4 (ilvl 75)"
+   },
+   {
+    "stat": "# to Level of all Physical Spell Skills",
+    "key": "stat_1600707273",
+    "min_tier": 2,
+    "weight": 2,
+    "top": "+4 (ilvl 75)"
+   },
+   {
+    "stat": "#% increased Spell Damage",
+    "key": "stat_2974417149",
+    "min_tier": 2,
+    "weight": 2,
+    "top": "52-57 (ilvl 80); RankedBoost calls it 'more' (verify wording)"
+   },
+   {
+    "stat": "Gain #% of Damage as Extra Fire Damage",
+    "key": "stat_3015669065",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "28-30 (ilvl 80), also cold/lightning variants"
+   },
+   {
+    "stat": "#% increased Cast Speed",
+    "key": "stat_2891184298",
+    "min_tier": 2,
+    "weight": 2,
+    "top": "28-30 (ilvl 80)"
+   },
+   {
+    "stat": "#% increased Critical Hit Chance for Spells",
+    "key": "stat_737908626",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "60-73 (ilvl 76)"
+   },
+   {
+    "stat": "#% increased Critical Spell Damage Bonus",
+    "key": "stat_274716455",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "35-39 (ilvl 73)"
+   }
+  ],
+  "thresholds": {
+   "5ex": "one of: +3 all / +4 element, or T1 spell dmg + T1 cast speed",
+   "1div": "+levels (top) + 1-2 of spell dmg / extra-as / cast speed / crit at T1-T2",
+   "5div": "+levels top + T1 spell dmg + cast speed + crit",
+   "min_ilvl_for_div": 75
+  },
+  "filler": [
+   {
+    "stat": "# to maximum Mana",
+    "key": "stat_1050105434"
+   },
+   {
+    "stat": "#% increased Mana Regeneration Rate",
+    "key": "stat_789117908"
+   },
+   {
+    "stat": "# to Intelligence",
+    "key": "stat_328541901"
+   },
+   {
+    "stat": "#% increased Light Radius",
+    "key": "stat_1263695895"
+   },
+   {
+    "stat": "Recover #% of maximum Mana on Kill",
+    "key": "stat_1604736568"
+   }
+  ],
+  "demand": "medium (Lich Essence Drain, Blackflame Infernalist)"
+ },
+ "weapon.staff": {
+  "kind": "caster",
+  "price_mods": [
+   {
+    "stat": "# to Level of all Spell Skills",
+    "key": "stat_124131830",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "+4 (ilvl 78), +3 (55); was +6 pre-1.0"
+   },
+   {
+    "stat": "# to Level of all Fire Spell Skills",
+    "key": "stat_591105508",
+    "min_tier": 2,
+    "weight": 2.5,
+    "top": "+5 (ilvl 78)"
+   },
+   {
+    "stat": "# to Level of all Cold Spell Skills",
+    "key": "stat_2254480358",
+    "min_tier": 2,
+    "weight": 2.5,
+    "top": "+5 (ilvl 78)"
+   },
+   {
+    "stat": "# to Level of all Lightning Spell Skills",
+    "key": "stat_1545858329",
+    "min_tier": 2,
+    "weight": 2.5,
+    "top": "+5 (ilvl 78)"
+   },
+   {
+    "stat": "# to Level of all Chaos Spell Skills",
+    "key": "stat_4226189338",
+    "min_tier": 2,
+    "weight": 2.5,
+    "top": "+5 (ilvl 78)"
+   },
+   {
+    "stat": "# to Level of all Physical Spell Skills",
+    "key": "stat_1600707273",
+    "min_tier": 2,
+    "weight": 2,
+    "top": "+5 (ilvl 78)"
+   },
+   {
+    "stat": "#% increased Spell Damage",
+    "key": "stat_2974417149",
+    "min_tier": 2,
+    "weight": 2,
+    "top": "88-99 (ilvl 80)"
+   },
+   {
+    "stat": "Gain #% of Damage as Extra Fire Damage",
+    "key": "stat_3015669065",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "55-60 (ilvl 80), also cold/lightning"
+   },
+   {
+    "stat": "#% increased Cast Speed",
+    "key": "stat_2891184298",
+    "min_tier": 2,
+    "weight": 2,
+    "top": "43-48 (ilvl 80)"
+   },
+   {
+    "stat": "#% increased Critical Hit Chance for Spells",
+    "key": "stat_737908626",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "90-109 (ilvl 76)"
+   },
+   {
+    "stat": "#% increased Critical Spell Damage Bonus",
+    "key": "stat_274716455",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "53-59 (ilvl 73)"
+   }
+  ],
+  "thresholds": {
+   "5ex": "+3 all / +4 element alone",
+   "1div": "+4 all or +5 element + one T1-T2 damage/speed mod",
+   "5div": "+5 element (or +4 all) + T1 spell dmg + cast speed",
+   "min_ilvl_for_div": 78
+  },
+  "filler": [
+   {
+    "stat": "# to maximum Mana",
+    "key": "stat_1050105434"
+   },
+   {
+    "stat": "#% increased Mana Regeneration Rate",
+    "key": "stat_789117908"
+   },
+   {
+    "stat": "# to Intelligence",
+    "key": "stat_328541901"
+   },
+   {
+    "stat": "#% increased Light Radius",
+    "key": "stat_1263695895"
+   },
+   {
+    "stat": "Recover #% of maximum Mana on Kill",
+    "key": "stat_1604736568"
+   }
+  ],
+  "demand": "medium (Lich, elemental casters)",
+  "note": "0.x '+5/+6 staff' rules are stale"
+ },
+ "weapon.sceptre": {
+  "kind": "minion",
+  "price_mods": [
+   {
+    "stat": "# to Level of all Minion Skills",
+    "key": "stat_2162097452",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "+4 (ilvl 78), +3 (55)"
+   },
+   {
+    "stat": "#% increased Spirit",
+    "key": "stat_3984865854",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "61-65 (ilvl 82), 56-60 (75)"
+   },
+   {
+    "stat": "Allies in your Presence deal #% increased Damage",
+    "key": "stat_1798257884",
+    "min_tier": 2,
+    "weight": 2,
+    "top": "105-119 (ilvl 82)"
+   },
+   {
+    "stat": "#% increased Presence Area of Effect",
+    "key": "stat_101878827",
+    "min_tier": 2,
+    "weight": 0.5,
+    "top": "66-80 (ilvl 72)"
+   },
+   {
+    "stat": "Minions have #% increased maximum Life",
+    "key": "stat_770672621",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "46-50 (ilvl 80)"
+   },
+   {
+    "stat": "Allies in your Presence have #% increased Attack Speed",
+    "key": "stat_1998951374",
+    "min_tier": 2,
+    "weight": 1
+   },
+   {
+    "stat": "Allies in your Presence have #% increased Critical Hit Chance",
+    "key": "stat_1250712710",
+    "min_tier": 2,
+    "weight": 0.5
+   }
+  ],
+  "thresholds": {
+   "5ex": "+3 minion or T1-T2 spirit",
+   "1div": "+4 minion, or +3 with T1-T2 spirit",
+   "5div": "+4 minion + top spirit + allies' damage",
+   "min_ilvl_for_div": 75
+  },
+  "filler": [
+   {
+    "stat": "# to maximum Mana",
+    "key": "stat_1050105434"
+   },
+   {
+    "stat": "#% increased Light Radius",
+    "key": "stat_1263695895"
+   },
+   {
+    "stat": "# to Intelligence",
+    "key": "stat_328541901"
+   },
+   {
+    "stat": "# to Strength",
+    "key": "stat_4080418644"
+   }
+  ],
+  "demand": "medium-high (Burning Skeletons Infernalist, Spirit Walker); Rattling Sceptre is the wanted base",
+  "note": "0.x anchor: +4 minion + 40% spirit ~6 div (verify for 1.0)"
+ },
+ "armour.chest": {
+  "kind": "armour",
+  "price_mods": [
+   {
+    "stat": "#% increased Energy Shield",
+    "key": "stat_4015621042",
+    "min_tier": 2,
+    "weight": 2.5,
+    "top": "101-110 (T1 ilvl 75)",
+    "note": "local; ES sells above AR/EV at same % of ceiling"
+   },
+   {
+    "stat": "# to maximum Energy Shield",
+    "key": "stat_4052037485",
+    "min_tier": 2,
+    "weight": 2,
+    "note": "local"
+   },
+   {
+    "stat": "#% increased Armour",
+    "key": "stat_1062208444",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "101-110 (T1 ilvl 75)",
+    "note": "local"
+   },
+   {
+    "stat": "#% increased Evasion Rating",
+    "key": "stat_124859000",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "101-110 (T1 ilvl 75)",
+    "note": "local"
+   },
+   {
+    "stat": "#% increased Armour and Energy Shield",
+    "key": "stat_3321629045",
+    "min_tier": 2,
+    "weight": 2,
+    "note": "local hybrid"
+   },
+   {
+    "stat": "#% increased Evasion and Energy Shield",
+    "key": "stat_1999113824",
+    "min_tier": 2,
+    "weight": 2,
+    "note": "local hybrid"
+   },
+   {
+    "stat": "#% increased Armour and Evasion",
+    "key": "stat_2451402625",
+    "min_tier": 2,
+    "weight": 1.5,
+    "note": "local hybrid"
+   },
+   {
+    "stat": "# to maximum Life",
+    "key": "stat_3299347043",
+    "min_tier": 2,
+    "weight": 2.5,
+    "top": "225-250 (ilvl 80)"
+   },
+   {
+    "stat": "# to Spirit",
+    "key": "stat_2704225257",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "57-61 (T1 ilvl 78)",
+    "note": "spirit is the chest premium"
+   },
+   {
+    "stat": "#% to Fire Resistance",
+    "key": "stat_3372524247",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "41-45 (T1 ilvl 82)",
+    "note": "sum all res into one total"
+   },
+   {
+    "stat": "#% to Cold Resistance",
+    "key": "stat_4220027924",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "41-45"
+   },
+   {
+    "stat": "#% to Lightning Resistance",
+    "key": "stat_1671376347",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "41-45"
+   },
+   {
+    "stat": "#% to Chaos Resistance",
+    "key": "stat_2923486259",
+    "min_tier": 2,
+    "weight": 1.2,
+    "top": "24-27 (ilvl 81)"
+   }
+  ],
+  "thresholds": {
+   "defence_ceiling_q20": {
+    "es": 675,
+    "armour": 2190,
+    "evasion": 2040,
+    "bases": "Feathered Raiment (ES), Warlord Cuirass (AR), Corsair Coat (EV)"
+   },
+   "defence_5ex": "70% of ceiling + any res, ilvl 75+ base",
+   "defence_div": "85% of ceiling, or ES with life/spirit + 2 res",
+   "defence_5div": "90%+ with T1 life/spirit + 2-3 T1 res",
+   "min_ilvl_for_div": 75
+  },
+  "filler": [
+   {
+    "stat": "#% increased Stun Threshold",
+    "key": "stat_680068163"
+   },
+   {
+    "stat": "# to Stun Threshold",
+    "key": "stat_915769802"
+   },
+   {
+    "stat": "# Life Regeneration per second",
+    "key": "stat_3325883026"
+   },
+   {
+    "stat": "#% increased Light Radius",
+    "key": "stat_1263695895"
+   },
+   {
+    "stat": "# to Accuracy Rating",
+    "key": "stat_803737631"
+   },
+   {
+    "stat": "# to Strength",
+    "key": "stat_4080418644"
+   },
+   {
+    "stat": "# to Dexterity",
+    "key": "stat_3261801346"
+   },
+   {
+    "stat": "# to Intelligence",
+    "key": "stat_328541901"
+   },
+   {
+    "stat": "# to maximum Mana",
+    "key": "stat_1050105434"
+   }
+  ],
+  "note": "no +skill levels on body armour in 1.0; 2 sockets"
+ },
+ "armour.helmet": {
+  "kind": "armour",
+  "price_mods": [
+   {
+    "stat": "#% increased Energy Shield",
+    "key": "stat_4015621042",
+    "min_tier": 2,
+    "weight": 2.5,
+    "top": "92-100",
+    "note": "local; ES sells above AR/EV at same % of ceiling"
+   },
+   {
+    "stat": "# to maximum Energy Shield",
+    "key": "stat_4052037485",
+    "min_tier": 2,
+    "weight": 2,
+    "note": "local"
+   },
+   {
+    "stat": "#% increased Armour",
+    "key": "stat_1062208444",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "92-100",
+    "note": "local"
+   },
+   {
+    "stat": "#% increased Evasion Rating",
+    "key": "stat_124859000",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "92-100",
+    "note": "local"
+   },
+   {
+    "stat": "#% increased Armour and Energy Shield",
+    "key": "stat_3321629045",
+    "min_tier": 2,
+    "weight": 2,
+    "note": "local hybrid"
+   },
+   {
+    "stat": "#% increased Evasion and Energy Shield",
+    "key": "stat_1999113824",
+    "min_tier": 2,
+    "weight": 2,
+    "note": "local hybrid"
+   },
+   {
+    "stat": "#% increased Armour and Evasion",
+    "key": "stat_2451402625",
+    "min_tier": 2,
+    "weight": 1.5,
+    "note": "local hybrid"
+   },
+   {
+    "stat": "# to maximum Life",
+    "key": "stat_3299347043",
+    "min_tier": 2,
+    "weight": 2,
+    "top": "160-179 (ilvl 65)"
+   },
+   {
+    "stat": "# to Level of all Minion Skills",
+    "key": "stat_2162097452",
+    "min_tier": 2,
+    "weight": 2.5,
+    "top": "+2 (ilvl 41)"
+   },
+   {
+    "stat": "#% increased Critical Hit Chance",
+    "key": "stat_587431675",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "30-34"
+   },
+   {
+    "stat": "#% increased Rarity of Items found",
+    "key": "stat_3917489142",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "15-19"
+   },
+   {
+    "stat": "#% to Fire Resistance",
+    "key": "stat_3372524247",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "41-45 (T1 ilvl 82)",
+    "note": "sum all res into one total"
+   },
+   {
+    "stat": "#% to Cold Resistance",
+    "key": "stat_4220027924",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "41-45"
+   },
+   {
+    "stat": "#% to Lightning Resistance",
+    "key": "stat_1671376347",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "41-45"
+   },
+   {
+    "stat": "#% to Chaos Resistance",
+    "key": "stat_2923486259",
+    "min_tier": 2,
+    "weight": 1.2,
+    "top": "24-27 (ilvl 81)"
+   }
+  ],
+  "thresholds": {
+   "defence_ceiling_q20": {
+    "es": 475,
+    "armour": 1560,
+    "evasion": 1430,
+    "es_div_hint": 400,
+    "bases": "Ancestral Tiara, Imperial Greathelm, Freebooter Cap"
+   },
+   "defence_5ex": "70% of ceiling + any res, ilvl 75+ base",
+   "defence_div": "85% of ceiling, or ES with life/spirit + 2 res",
+   "defence_5div": "90%+ with T1 life/spirit + 2-3 T1 res",
+   "min_ilvl_for_div": 75
+  },
+  "filler": [
+   {
+    "stat": "#% increased Stun Threshold",
+    "key": "stat_680068163"
+   },
+   {
+    "stat": "# to Stun Threshold",
+    "key": "stat_915769802"
+   },
+   {
+    "stat": "# Life Regeneration per second",
+    "key": "stat_3325883026"
+   },
+   {
+    "stat": "#% increased Light Radius",
+    "key": "stat_1263695895"
+   },
+   {
+    "stat": "# to Accuracy Rating",
+    "key": "stat_803737631"
+   },
+   {
+    "stat": "# to Strength",
+    "key": "stat_4080418644"
+   },
+   {
+    "stat": "# to Dexterity",
+    "key": "stat_3261801346"
+   },
+   {
+    "stat": "# to Intelligence",
+    "key": "stat_328541901"
+   },
+   {
+    "stat": "# to maximum Mana",
+    "key": "stat_1050105434"
+   }
+  ],
+  "note": "no spirit on helmets"
+ },
+ "armour.boots": {
+  "kind": "armour",
+  "price_mods": [
+   {
+    "stat": "#% increased Movement Speed",
+    "key": "stat_2250533757",
+    "min_tier": 2,
+    "weight": 4,
+    "top": "35% (ilvl 82), 30% (ilvl 65)",
+    "note": "gate: without 25%+ boots are 1-2 ex"
+   },
+   {
+    "stat": "# to maximum Life",
+    "key": "stat_3299347043",
+    "min_tier": 2,
+    "weight": 2,
+    "top": "140-159 (ilvl 60)"
+   },
+   {
+    "stat": "#% increased Energy Shield",
+    "key": "stat_4015621042",
+    "min_tier": 2,
+    "weight": 2.5,
+    "top": "92-100",
+    "note": "local; ES sells above AR/EV at same % of ceiling"
+   },
+   {
+    "stat": "# to maximum Energy Shield",
+    "key": "stat_4052037485",
+    "min_tier": 2,
+    "weight": 2,
+    "note": "local"
+   },
+   {
+    "stat": "#% increased Armour",
+    "key": "stat_1062208444",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "92-100",
+    "note": "local"
+   },
+   {
+    "stat": "#% increased Evasion Rating",
+    "key": "stat_124859000",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "92-100",
+    "note": "local"
+   },
+   {
+    "stat": "#% increased Armour and Energy Shield",
+    "key": "stat_3321629045",
+    "min_tier": 2,
+    "weight": 2,
+    "note": "local hybrid"
+   },
+   {
+    "stat": "#% increased Evasion and Energy Shield",
+    "key": "stat_1999113824",
+    "min_tier": 2,
+    "weight": 2,
+    "note": "local hybrid"
+   },
+   {
+    "stat": "#% increased Armour and Evasion",
+    "key": "stat_2451402625",
+    "min_tier": 2,
+    "weight": 1.5,
+    "note": "local hybrid"
+   },
+   {
+    "stat": "#% to Fire Resistance",
+    "key": "stat_3372524247",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "41-45 (T1 ilvl 82)",
+    "note": "sum all res into one total"
+   },
+   {
+    "stat": "#% to Cold Resistance",
+    "key": "stat_4220027924",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "41-45"
+   },
+   {
+    "stat": "#% to Lightning Resistance",
+    "key": "stat_1671376347",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "41-45"
+   },
+   {
+    "stat": "#% to Chaos Resistance",
+    "key": "stat_2923486259",
+    "min_tier": 2,
+    "weight": 1.2,
+    "top": "24-27 (ilvl 81)"
+   },
+   {
+    "stat": "#% increased Rarity of Items found",
+    "key": "stat_3917489142",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "15-18"
+   }
+  ],
+  "thresholds": {
+   "ms_5ex": 25,
+   "ms_div": 30,
+   "ms_5div": 35,
+   "es": 375,
+   "armour": 1230,
+   "evasion": 1130,
+   "5ex": "25-30% MS + life or res",
+   "1div": "30-35% MS + life + 2 res (or 35% + high ES)",
+   "5div": "35% MS + T1 ES/life + 2-3 T1 res"
+  },
+  "filler": [
+   {
+    "stat": "#% increased Stun Threshold",
+    "key": "stat_680068163"
+   },
+   {
+    "stat": "# to Stun Threshold",
+    "key": "stat_915769802"
+   },
+   {
+    "stat": "# Life Regeneration per second",
+    "key": "stat_3325883026"
+   },
+   {
+    "stat": "#% increased Light Radius",
+    "key": "stat_1263695895"
+   },
+   {
+    "stat": "# to Accuracy Rating",
+    "key": "stat_803737631"
+   },
+   {
+    "stat": "# to Strength",
+    "key": "stat_4080418644"
+   },
+   {
+    "stat": "# to Dexterity",
+    "key": "stat_3261801346"
+   },
+   {
+    "stat": "# to Intelligence",
+    "key": "stat_328541901"
+   },
+   {
+    "stat": "# to maximum Mana",
+    "key": "stat_1050105434"
+   }
+  ]
+ },
+ "armour.gloves": {
+  "kind": "armour",
+  "price_mods": [
+   {
+    "stat": "#% increased Attack Speed",
+    "key": "stat_681332047",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "14-16 (ilvl 60)"
+   },
+   {
+    "stat": "Adds # to # Physical Damage to Attacks",
+    "key": "stat_3032590688",
+    "min_tier": 2,
+    "weight": 2.5,
+    "top": "T1 ilvl 75"
+   },
+   {
+    "stat": "Adds # to # Fire damage to Attacks",
+    "key": "stat_1573130764",
+    "min_tier": 2,
+    "weight": 2,
+    "top": "T1 ilvl 75"
+   },
+   {
+    "stat": "Adds # to # Cold damage to Attacks",
+    "key": "stat_4067062424",
+    "min_tier": 2,
+    "weight": 2
+   },
+   {
+    "stat": "Adds # to # Lightning damage to Attacks",
+    "key": "stat_1754445556",
+    "min_tier": 2,
+    "weight": 2
+   },
+   {
+    "stat": "#% increased Critical Hit Chance",
+    "key": "stat_587431675",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "30-34"
+   },
+   {
+    "stat": "# to Level of all Melee Skills",
+    "key": "stat_9187492",
+    "min_tier": 1,
+    "weight": 2.5,
+    "top": "+2 (ilvl 41)"
+   },
+   {
+    "stat": "# to maximum Life",
+    "key": "stat_3299347043",
+    "min_tier": 2,
+    "weight": 2,
+    "top": "140-159"
+   },
+   {
+    "stat": "#% increased Energy Shield",
+    "key": "stat_4015621042",
+    "min_tier": 2,
+    "weight": 2.5,
+    "top": "92-100",
+    "note": "local; ES sells above AR/EV at same % of ceiling"
+   },
+   {
+    "stat": "# to maximum Energy Shield",
+    "key": "stat_4052037485",
+    "min_tier": 2,
+    "weight": 2,
+    "note": "local"
+   },
+   {
+    "stat": "#% increased Armour",
+    "key": "stat_1062208444",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "92-100",
+    "note": "local"
+   },
+   {
+    "stat": "#% increased Evasion Rating",
+    "key": "stat_124859000",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "92-100",
+    "note": "local"
+   },
+   {
+    "stat": "#% increased Armour and Energy Shield",
+    "key": "stat_3321629045",
+    "min_tier": 2,
+    "weight": 2,
+    "note": "local hybrid"
+   },
+   {
+    "stat": "#% increased Evasion and Energy Shield",
+    "key": "stat_1999113824",
+    "min_tier": 2,
+    "weight": 2,
+    "note": "local hybrid"
+   },
+   {
+    "stat": "#% increased Armour and Evasion",
+    "key": "stat_2451402625",
+    "min_tier": 2,
+    "weight": 1.5,
+    "note": "local hybrid"
+   },
+   {
+    "stat": "#% to Fire Resistance",
+    "key": "stat_3372524247",
+    "min_tier": 2,
+    "weight": 0.7,
+    "top": "41-45 (T1 ilvl 82)",
+    "note": "sum all res into one total"
+   },
+   {
+    "stat": "#% to Cold Resistance",
+    "key": "stat_4220027924",
+    "min_tier": 2,
+    "weight": 0.7,
+    "top": "41-45"
+   },
+   {
+    "stat": "#% to Lightning Resistance",
+    "key": "stat_1671376347",
+    "min_tier": 2,
+    "weight": 0.7,
+    "top": "41-45"
+   },
+   {
+    "stat": "#% to Chaos Resistance",
+    "key": "stat_2923486259",
+    "min_tier": 2,
+    "weight": 0.84,
+    "top": "24-27 (ilvl 81)"
+   }
+  ],
+  "thresholds": {
+   "es": 300,
+   "armour": 990,
+   "evasion": 905,
+   "5ex": "AS 11%+ with a flat element or +2 melee",
+   "1div": "AS 14-16 + T1/T2 flat + life/res",
+   "5div": "AS + 2 flat + crit or +2 melee (verify)"
+  },
+  "filler": [
+   {
+    "stat": "#% increased Stun Threshold",
+    "key": "stat_680068163"
+   },
+   {
+    "stat": "# to Stun Threshold",
+    "key": "stat_915769802"
+   },
+   {
+    "stat": "# Life Regeneration per second",
+    "key": "stat_3325883026"
+   },
+   {
+    "stat": "#% increased Light Radius",
+    "key": "stat_1263695895"
+   },
+   {
+    "stat": "# to Accuracy Rating",
+    "key": "stat_803737631"
+   },
+   {
+    "stat": "# to Strength",
+    "key": "stat_4080418644"
+   },
+   {
+    "stat": "# to Dexterity",
+    "key": "stat_3261801346"
+   },
+   {
+    "stat": "# to Intelligence",
+    "key": "stat_328541901"
+   },
+   {
+    "stat": "# to maximum Mana",
+    "key": "stat_1050105434"
+   }
+  ]
+ },
+ "armour.shield": {
+  "kind": "armour",
+  "price_mods": [
+   {
+    "stat": "#% to all Maximum Elemental Resistances",
+    "key": "stat_1978899297",
+    "min_tier": 1,
+    "weight": 3.5,
+    "top": "+2 (verify)"
+   },
+   {
+    "stat": "#% to Maximum Fire Resistance",
+    "key": "stat_4095671657",
+    "min_tier": 1,
+    "weight": 3,
+    "top": "+3 (ilvl 81)"
+   },
+   {
+    "stat": "#% to Maximum Cold Resistance",
+    "key": "stat_3676141501",
+    "min_tier": 1,
+    "weight": 3,
+    "top": "+3"
+   },
+   {
+    "stat": "#% to Maximum Lightning Resistance",
+    "key": "stat_1011760251",
+    "min_tier": 1,
+    "weight": 3,
+    "top": "+3"
+   },
+   {
+    "stat": "#% to Maximum Chaos Resistance",
+    "key": "stat_1301765461",
+    "min_tier": 1,
+    "weight": 2.5,
+    "top": "+3"
+   },
+   {
+    "stat": "#% increased Block chance",
+    "key": "stat_2481353198",
+    "min_tier": 2,
+    "weight": 2,
+    "top": "25-30"
+   },
+   {
+    "stat": "# to maximum Life",
+    "key": "stat_3299347043",
+    "min_tier": 2,
+    "weight": 2,
+    "top": "180-199 (ilvl 70)"
+   },
+   {
+    "stat": "#% additional Physical Damage Reduction",
+    "key": "stat_3771516363",
+    "min_tier": 1,
+    "weight": 1.5,
+    "top": "8 (ilvl 77, str shields)"
+   },
+   {
+    "stat": "#% increased Energy Shield",
+    "key": "stat_4015621042",
+    "min_tier": 2,
+    "weight": 2.5,
+    "top": "101-110",
+    "note": "local; ES sells above AR/EV at same % of ceiling"
+   },
+   {
+    "stat": "# to maximum Energy Shield",
+    "key": "stat_4052037485",
+    "min_tier": 2,
+    "weight": 2,
+    "note": "local"
+   },
+   {
+    "stat": "#% increased Armour",
+    "key": "stat_1062208444",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "101-110",
+    "note": "local"
+   },
+   {
+    "stat": "#% increased Evasion Rating",
+    "key": "stat_124859000",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "101-110",
+    "note": "local"
+   },
+   {
+    "stat": "#% increased Armour and Energy Shield",
+    "key": "stat_3321629045",
+    "min_tier": 2,
+    "weight": 2,
+    "note": "local hybrid"
+   },
+   {
+    "stat": "#% increased Evasion and Energy Shield",
+    "key": "stat_1999113824",
+    "min_tier": 2,
+    "weight": 2,
+    "note": "local hybrid"
+   },
+   {
+    "stat": "#% increased Armour and Evasion",
+    "key": "stat_2451402625",
+    "min_tier": 2,
+    "weight": 1.5,
+    "note": "local hybrid"
+   },
+   {
+    "stat": "#% to Fire Resistance",
+    "key": "stat_3372524247",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "41-45 (T1 ilvl 82)",
+    "note": "sum all res into one total"
+   },
+   {
+    "stat": "#% to Cold Resistance",
+    "key": "stat_4220027924",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "41-45"
+   },
+   {
+    "stat": "#% to Lightning Resistance",
+    "key": "stat_1671376347",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "41-45"
+   },
+   {
+    "stat": "#% to Chaos Resistance",
+    "key": "stat_2923486259",
+    "min_tier": 2,
+    "weight": 1.2,
+    "top": "24-27 (ilvl 81)"
+   }
+  ],
+  "thresholds": {
+   "1div": "two max-res lines (verify)",
+   "5ex": "one max-res line, or life + 2 T1 res",
+   "bases": "Tawhoan Tower Shield, Blacksteel Crest Shield"
+  },
+  "filler": [
+   {
+    "stat": "#% increased Stun Threshold",
+    "key": "stat_680068163"
+   },
+   {
+    "stat": "# to Stun Threshold",
+    "key": "stat_915769802"
+   },
+   {
+    "stat": "# Life Regeneration per second",
+    "key": "stat_3325883026"
+   },
+   {
+    "stat": "#% increased Light Radius",
+    "key": "stat_1263695895"
+   },
+   {
+    "stat": "# to Accuracy Rating",
+    "key": "stat_803737631"
+   },
+   {
+    "stat": "# to Strength",
+    "key": "stat_4080418644"
+   },
+   {
+    "stat": "# to Dexterity",
+    "key": "stat_3261801346"
+   },
+   {
+    "stat": "# to Intelligence",
+    "key": "stat_328541901"
+   },
+   {
+    "stat": "# to maximum Mana",
+    "key": "stat_1050105434"
+   }
+  ]
+ },
+ "armour.buckler": {
+  "kind": "armour",
+  "price_mods": [
+   {
+    "stat": "#% to all Maximum Elemental Resistances",
+    "key": "stat_1978899297",
+    "min_tier": 1,
+    "weight": 3.5,
+    "top": "+2 (verify)"
+   },
+   {
+    "stat": "#% to Maximum Fire Resistance",
+    "key": "stat_4095671657",
+    "min_tier": 1,
+    "weight": 3,
+    "top": "+3 (ilvl 81)"
+   },
+   {
+    "stat": "#% to Maximum Cold Resistance",
+    "key": "stat_3676141501",
+    "min_tier": 1,
+    "weight": 3,
+    "top": "+3"
+   },
+   {
+    "stat": "#% to Maximum Lightning Resistance",
+    "key": "stat_1011760251",
+    "min_tier": 1,
+    "weight": 3,
+    "top": "+3"
+   },
+   {
+    "stat": "#% to Maximum Chaos Resistance",
+    "key": "stat_1301765461",
+    "min_tier": 1,
+    "weight": 2.5,
+    "top": "+3"
+   },
+   {
+    "stat": "#% increased Block chance",
+    "key": "stat_2481353198",
+    "min_tier": 2,
+    "weight": 2,
+    "top": "25-30"
+   },
+   {
+    "stat": "# to maximum Life",
+    "key": "stat_3299347043",
+    "min_tier": 2,
+    "weight": 2,
+    "top": "180-199 (ilvl 70)"
+   },
+   {
+    "stat": "#% additional Physical Damage Reduction",
+    "key": "stat_3771516363",
+    "min_tier": 1,
+    "weight": 1.5,
+    "top": "8 (ilvl 77, str shields)"
+   },
+   {
+    "stat": "#% increased Energy Shield",
+    "key": "stat_4015621042",
+    "min_tier": 2,
+    "weight": 2.5,
+    "top": "101-110",
+    "note": "local; ES sells above AR/EV at same % of ceiling"
+   },
+   {
+    "stat": "# to maximum Energy Shield",
+    "key": "stat_4052037485",
+    "min_tier": 2,
+    "weight": 2,
+    "note": "local"
+   },
+   {
+    "stat": "#% increased Armour",
+    "key": "stat_1062208444",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "101-110",
+    "note": "local"
+   },
+   {
+    "stat": "#% increased Evasion Rating",
+    "key": "stat_124859000",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "101-110",
+    "note": "local"
+   },
+   {
+    "stat": "#% increased Armour and Energy Shield",
+    "key": "stat_3321629045",
+    "min_tier": 2,
+    "weight": 2,
+    "note": "local hybrid"
+   },
+   {
+    "stat": "#% increased Evasion and Energy Shield",
+    "key": "stat_1999113824",
+    "min_tier": 2,
+    "weight": 2,
+    "note": "local hybrid"
+   },
+   {
+    "stat": "#% increased Armour and Evasion",
+    "key": "stat_2451402625",
+    "min_tier": 2,
+    "weight": 1.5,
+    "note": "local hybrid"
+   },
+   {
+    "stat": "#% to Fire Resistance",
+    "key": "stat_3372524247",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "41-45 (T1 ilvl 82)",
+    "note": "sum all res into one total"
+   },
+   {
+    "stat": "#% to Cold Resistance",
+    "key": "stat_4220027924",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "41-45"
+   },
+   {
+    "stat": "#% to Lightning Resistance",
+    "key": "stat_1671376347",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "41-45"
+   },
+   {
+    "stat": "#% to Chaos Resistance",
+    "key": "stat_2923486259",
+    "min_tier": 2,
+    "weight": 1.2,
+    "top": "24-27 (ilvl 81)"
+   }
+  ],
+  "thresholds": {
+   "1div": "two max-res lines (verify)",
+   "5ex": "one max-res line, or life + 2 T1 res",
+   "bases": "Tawhoan Tower Shield, Blacksteel Crest Shield"
+  },
+  "filler": [
+   {
+    "stat": "#% increased Stun Threshold",
+    "key": "stat_680068163"
+   },
+   {
+    "stat": "# to Stun Threshold",
+    "key": "stat_915769802"
+   },
+   {
+    "stat": "# Life Regeneration per second",
+    "key": "stat_3325883026"
+   },
+   {
+    "stat": "#% increased Light Radius",
+    "key": "stat_1263695895"
+   },
+   {
+    "stat": "# to Accuracy Rating",
+    "key": "stat_803737631"
+   },
+   {
+    "stat": "# to Strength",
+    "key": "stat_4080418644"
+   },
+   {
+    "stat": "# to Dexterity",
+    "key": "stat_3261801346"
+   },
+   {
+    "stat": "# to Intelligence",
+    "key": "stat_328541901"
+   },
+   {
+    "stat": "# to maximum Mana",
+    "key": "stat_1050105434"
+   }
+  ],
+  "note": "bucklers share the shield pool (verify); base Desert Buckler"
+ },
+ "armour.focus": {
+  "kind": "caster",
+  "price_mods": [
+   {
+    "stat": "# to Level of all Spell Skills",
+    "key": "stat_124131830",
+    "min_tier": 1,
+    "weight": 2.5,
+    "top": "+1 only in 1.0"
+   },
+   {
+    "stat": "#% increased Cast Speed",
+    "key": "stat_2891184298",
+    "min_tier": 2,
+    "weight": 2,
+    "top": "25-27"
+   },
+   {
+    "stat": "#% increased Critical Hit Chance for Spells",
+    "key": "stat_737908626",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "54-59"
+   },
+   {
+    "stat": "#% increased Spell Damage",
+    "key": "stat_2974417149",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "20-21% (verify more/increased)"
+   },
+   {
+    "stat": "#% increased Energy Shield",
+    "key": "stat_4015621042",
+    "min_tier": 2,
+    "weight": 2.5,
+    "top": "92-100",
+    "note": "local; ES sells above AR/EV at same % of ceiling"
+   },
+   {
+    "stat": "# to maximum Energy Shield",
+    "key": "stat_4052037485",
+    "min_tier": 2,
+    "weight": 2,
+    "note": "local"
+   },
+   {
+    "stat": "#% to Fire Resistance",
+    "key": "stat_3372524247",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "41-45 (T1 ilvl 82)",
+    "note": "sum all res into one total"
+   },
+   {
+    "stat": "#% to Cold Resistance",
+    "key": "stat_4220027924",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "41-45"
+   },
+   {
+    "stat": "#% to Lightning Resistance",
+    "key": "stat_1671376347",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "41-45"
+   },
+   {
+    "stat": "#% to Chaos Resistance",
+    "key": "stat_2923486259",
+    "min_tier": 2,
+    "weight": 1.2,
+    "top": "24-27 (ilvl 81)"
+   }
+  ],
+  "thresholds": {
+   "es_base": "Tasalian Focus 91 ES",
+   "5ex": "+1 spell + cast speed or high ES",
+   "1div": "+1 spell + cast speed + high ES + res",
+   "note": "rarely above 1 div"
+  },
+  "filler": [
+   {
+    "stat": "# to maximum Mana",
+    "key": "stat_1050105434"
+   },
+   {
+    "stat": "#% increased Mana Regeneration Rate",
+    "key": "stat_789117908"
+   },
+   {
+    "stat": "# to Intelligence",
+    "key": "stat_328541901"
+   },
+   {
+    "stat": "#% increased Light Radius",
+    "key": "stat_1263695895"
+   },
+   {
+    "stat": "Recover #% of maximum Mana on Kill",
+    "key": "stat_1604736568"
+   }
+  ],
+  "demand": "low"
+ },
+ "armour.quiver": {
+  "kind": "quiver",
+  "price_mods": [
+   {
+    "stat": "#% increased Attack Speed",
+    "key": "stat_681332047",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "14-16 (ilvl 60)"
+   },
+   {
+    "stat": "#% increased Damage with Bow Skills",
+    "key": "stat_1241625305",
+    "min_tier": 2,
+    "weight": 2,
+    "top": "41-45 (ilvl 81)"
+   },
+   {
+    "stat": "Adds # to # Physical Damage to Attacks",
+    "key": "stat_3032590688",
+    "min_tier": 2,
+    "weight": 2,
+    "top": "12-19 to 22-32 (ilvl 75)"
+   },
+   {
+    "stat": "#% Surpassing chance to fire an additional Projectile",
+    "key": "stat_1347539079",
+    "min_tier": 2,
+    "weight": 2.5,
+    "top": "41-60% (ilvl 80) (verify wording on quivers)"
+   },
+   {
+    "stat": "# to Level of all Projectile Skills",
+    "key": "stat_1202301673",
+    "min_tier": 1,
+    "weight": 2,
+    "top": "+1 (single tier)"
+   },
+   {
+    "stat": "#% increased Critical Hit Chance for Attacks",
+    "key": "stat_2194114101",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "35-38"
+   },
+   {
+    "stat": "#% increased Critical Damage Bonus",
+    "key": "stat_3556824919",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "35-39"
+   },
+   {
+    "stat": "# to maximum Life",
+    "key": "stat_3299347043",
+    "min_tier": 2,
+    "weight": 1
+   }
+  ],
+  "thresholds": {
+   "5ex": "AS or extra-arrow + one flat",
+   "1div": "AS + extra-arrow + flat/bow dmg (verify)"
+  },
+  "filler": [
+   {
+    "stat": "# to Accuracy Rating",
+    "key": "stat_803737631"
+   },
+   {
+    "stat": "#% increased Projectile Speed",
+    "key": "stat_3759663284"
+   },
+   {
+    "stat": "#% increased Light Radius",
+    "key": "stat_1263695895"
+   }
+  ],
+  "demand": "high (bow meta)",
+  "note": "no price data found"
+ },
+ "accessory.amulet": {
+  "kind": "jewellery",
+  "price_mods": [
+   {
+    "stat": "# to Level of all Spell Skills",
+    "key": "stat_124131830",
+    "min_tier": 1,
+    "weight": 3.5,
+    "top": "+3 (ilvl 75)",
+    "note": "+2 ~5ex, +3 ~1div"
+   },
+   {
+    "stat": "# to Level of all Minion Skills",
+    "key": "stat_2162097452",
+    "min_tier": 1,
+    "weight": 3.5,
+    "top": "+3"
+   },
+   {
+    "stat": "# to Level of all Melee Skills",
+    "key": "stat_9187492",
+    "min_tier": 1,
+    "weight": 3.5,
+    "top": "+3"
+   },
+   {
+    "stat": "# to Level of all Projectile Skills",
+    "key": "stat_1202301673",
+    "min_tier": 1,
+    "weight": 3.5,
+    "top": "+3"
+   },
+   {
+    "stat": "# to Level of all Skills",
+    "key": "stat_4283407333",
+    "min_tier": 1,
+    "weight": 4,
+    "top": "+1 (desecrated or corruption only)"
+   },
+   {
+    "stat": "# to Spirit",
+    "key": "stat_2704225257",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "47-50 (ilvl 54)"
+   },
+   {
+    "stat": "#% increased maximum Life",
+    "key": "stat_983749596",
+    "min_tier": 1,
+    "weight": 2,
+    "top": "7-8 (ilvl 75)"
+   },
+   {
+    "stat": "# to maximum Energy Shield",
+    "key": "stat_3489782002",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "80-89"
+   },
+   {
+    "stat": "#% increased maximum Energy Shield",
+    "key": "stat_2482852589",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "45-50 (verify which ES% line)"
+   },
+   {
+    "stat": "#% increased Critical Hit Chance",
+    "key": "stat_587431675",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "35-40"
+   },
+   {
+    "stat": "#% increased Critical Damage Bonus",
+    "key": "stat_3556824919",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "35-39"
+   },
+   {
+    "stat": "#% increased Cast Speed",
+    "key": "stat_2891184298",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "21-24"
+   },
+   {
+    "stat": "#% increased Spell Damage",
+    "key": "stat_2974417149",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "39-45"
+   },
+   {
+    "stat": "# to all Attributes",
+    "key": "stat_1379411836",
+    "min_tier": 1,
+    "weight": 0.5,
+    "top": "23-24 (ilvl 82)"
+   },
+   {
+    "stat": "#% of Damage taken Recouped as Life",
+    "key": "stat_1444556985",
+    "min_tier": 2,
+    "weight": 0.5,
+    "top": "22-24"
+   },
+   {
+    "stat": "#% to Fire Resistance",
+    "key": "stat_3372524247",
+    "min_tier": 2,
+    "weight": 0.5,
+    "top": "41-45 (T1 ilvl 82)",
+    "note": "sum all res into one total"
+   },
+   {
+    "stat": "#% to Cold Resistance",
+    "key": "stat_4220027924",
+    "min_tier": 2,
+    "weight": 0.5,
+    "top": "41-45"
+   },
+   {
+    "stat": "#% to Lightning Resistance",
+    "key": "stat_1671376347",
+    "min_tier": 2,
+    "weight": 0.5,
+    "top": "41-45"
+   },
+   {
+    "stat": "#% to Chaos Resistance",
+    "key": "stat_2923486259",
+    "min_tier": 2,
+    "weight": 0.6,
+    "top": "24-27 (ilvl 81)"
+   }
+  ],
+  "thresholds": {
+   "5ex": "+2 levels, or spirit 40+, or 7-8% life + res",
+   "1div": "+3 levels, or +2 with spirit/crit",
+   "5div": "+3 levels + spirit or crit/cast + life/res, or +1 all skills on top"
+  },
+  "filler": [
+   {
+    "stat": "# to Accuracy Rating",
+    "key": "stat_803737631"
+   },
+   {
+    "stat": "#% increased Mana Regeneration Rate",
+    "key": "stat_789117908"
+   },
+   {
+    "stat": "#% increased Light Radius",
+    "key": "stat_1263695895"
+   }
+  ]
+ },
+ "accessory.ring": {
+  "kind": "jewellery",
+  "price_mods": [
+   {
+    "stat": "Adds # to # Physical Damage to Attacks",
+    "key": "stat_3032590688",
+    "min_tier": 2,
+    "weight": 3,
+    "top": "T1 ilvl 75"
+   },
+   {
+    "stat": "Adds # to # Fire damage to Attacks",
+    "key": "stat_1573130764",
+    "min_tier": 2,
+    "weight": 2.5
+   },
+   {
+    "stat": "Adds # to # Cold damage to Attacks",
+    "key": "stat_4067062424",
+    "min_tier": 2,
+    "weight": 2.5
+   },
+   {
+    "stat": "Adds # to # Lightning damage to Attacks",
+    "key": "stat_1754445556",
+    "min_tier": 2,
+    "weight": 2.5
+   },
+   {
+    "stat": "#% increased Cast Speed",
+    "key": "stat_2891184298",
+    "min_tier": 2,
+    "weight": 2,
+    "top": "19-20 (ilvl 60)"
+   },
+   {
+    "stat": "#% increased Rarity of Items found",
+    "key": "stat_3917489142",
+    "min_tier": 2,
+    "weight": 2,
+    "top": "prefix 16-19 + suffix 15-18 (+Gold Ring implicit)"
+   },
+   {
+    "stat": "#% to all Elemental Resistances",
+    "key": "stat_2901986750",
+    "min_tier": 1,
+    "weight": 1.5,
+    "top": "15-16 (ilvl 68)"
+   },
+   {
+    "stat": "# to maximum Life",
+    "key": "stat_3299347043",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "120-139 (ilvl 54)"
+   },
+   {
+    "stat": "#% increased Elemental Damage",
+    "key": "stat_3141070085",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "35-40 (verify which damage lines)"
+   },
+   {
+    "stat": "#% to Fire Resistance",
+    "key": "stat_3372524247",
+    "min_tier": 2,
+    "weight": 0.5,
+    "top": "41-45 (T1 ilvl 82)",
+    "note": "sum all res into one total"
+   },
+   {
+    "stat": "#% to Cold Resistance",
+    "key": "stat_4220027924",
+    "min_tier": 2,
+    "weight": 0.5,
+    "top": "41-45"
+   },
+   {
+    "stat": "#% to Lightning Resistance",
+    "key": "stat_1671376347",
+    "min_tier": 2,
+    "weight": 0.5,
+    "top": "41-45"
+   },
+   {
+    "stat": "#% to Chaos Resistance",
+    "key": "stat_2923486259",
+    "min_tier": 2,
+    "weight": 0.6,
+    "top": "24-27 (ilvl 81)"
+   }
+  ],
+  "thresholds": {
+   "5ex": "one T1/T2 flat attack element + life/res, or cast speed 17+ + res",
+   "1div": "2 flat attack lines (or flat + % element) + life or rarity",
+   "5div": "2-3 T1 flat + rarity + all-res"
+  },
+  "filler": [
+   {
+    "stat": "# to Accuracy Rating",
+    "key": "stat_803737631"
+   },
+   {
+    "stat": "# to Evasion Rating",
+    "key": "stat_2144192055"
+   },
+   {
+    "stat": "Recover #% of maximum Life on Kill",
+    "key": "stat_2023107756"
+   },
+   {
+    "stat": "#% increased Light Radius",
+    "key": "stat_1263695895"
+   },
+   {
+    "stat": "# to Strength",
+    "key": "stat_4080418644"
+   },
+   {
+    "stat": "# to Dexterity",
+    "key": "stat_3261801346"
+   },
+   {
+    "stat": "# to Intelligence",
+    "key": "stat_328541901"
+   }
+  ],
+  "note": "life+res rings sell 1-5 ex in 1.0 (filler)"
+ },
+ "accessory.belt": {
+  "kind": "jewellery",
+  "price_mods": [
+   {
+    "stat": "# to maximum Life",
+    "key": "stat_3299347043",
+    "min_tier": 2,
+    "weight": 2.5,
+    "top": "160-179 (ilvl 65)"
+   },
+   {
+    "stat": "#% to Fire Resistance",
+    "key": "stat_3372524247",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "41-45 (T1 ilvl 82)",
+    "note": "sum all res into one total"
+   },
+   {
+    "stat": "#% to Cold Resistance",
+    "key": "stat_4220027924",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "41-45"
+   },
+   {
+    "stat": "#% to Lightning Resistance",
+    "key": "stat_1671376347",
+    "min_tier": 2,
+    "weight": 1.5,
+    "top": "41-45"
+   },
+   {
+    "stat": "#% to Chaos Resistance",
+    "key": "stat_2923486259",
+    "min_tier": 2,
+    "weight": 1.7999999999999998,
+    "top": "24-27 (ilvl 81)"
+   },
+   {
+    "stat": "Flasks gain # charges per Second",
+    "key": "stat_731781020",
+    "min_tier": 2,
+    "weight": 1,
+    "top": "0.57-0.62 (ilvl 75)"
+   },
+   {
+    "stat": "#% increased Charm Effect Duration",
+    "key": "stat_1389754388",
+    "min_tier": 2,
+    "weight": 0.5
+   },
+   {
+    "stat": "# to Armour",
+    "key": "stat_809229260",
+    "min_tier": 2,
+    "weight": 0.5,
+    "top": "312-351 (ilvl 80)"
+   },
+   {
+    "stat": "# to Strength",
+    "key": "stat_4080418644",
+    "min_tier": 1,
+    "weight": 0.5,
+    "top": "34-36 (ilvl 81)"
+   }
+  ],
+  "thresholds": {
+   "5ex": "100+ life + 2 res",
+   "1div": "160+ life + 2-3 T1/T2 res + useful flask/charm mod (verify)",
+   "5div": "rare"
+  },
+  "filler": [
+   {
+    "stat": "# Life Regeneration per second",
+    "key": "stat_3325883026"
+   },
+   {
+    "stat": "#% increased Stun Threshold",
+    "key": "stat_680068163"
+   },
+   {
+    "stat": "# to maximum Mana",
+    "key": "stat_1050105434"
+   }
+  ],
+  "note": "belts are the priciest defensive filler (5-25 ex) but rarely reach 1 div; Bloodforged +1 Charm Slot is crafted value"
+ },
+ "jewel": {
+  "kind": "jewel",
+  "price_mods": [
+   {
+    "stat": "#% increased Attack Speed",
+    "key": "stat_681332047",
+    "min_tier": 1,
+    "weight": 3,
+    "top": "2-4 (Emerald only)"
+   },
+   {
+    "stat": "#% increased Cast Speed",
+    "key": "stat_2891184298",
+    "min_tier": 1,
+    "weight": 3,
+    "top": "2-4 (Sapphire only)"
+   },
+   {
+    "stat": "#% increased maximum Energy Shield",
+    "key": "stat_2482852589",
+    "min_tier": 1,
+    "weight": 2,
+    "top": "12-18 (Sapphire)"
+   },
+   {
+    "stat": "#% increased Critical Damage Bonus",
+    "key": "stat_3556824919",
+    "min_tier": 1,
+    "weight": 2,
+    "top": "12-18"
+   },
+   {
+    "stat": "Minions have #% increased Attack and Cast Speed",
+    "key": "stat_3091578504",
+    "min_tier": 1,
+    "weight": 2,
+    "top": "2-4 (Sapphire)"
+   },
+   {
+    "stat": "#% to Maximum Fire Resistance",
+    "key": "stat_4095671657",
+    "min_tier": 1,
+    "weight": 2,
+    "top": "+1 (Ruby)"
+   },
+   {
+    "stat": "#% to Maximum Cold Resistance",
+    "key": "stat_3676141501",
+    "min_tier": 1,
+    "weight": 2,
+    "top": "+1 (Sapphire)"
+   },
+   {
+    "stat": "#% to Maximum Lightning Resistance",
+    "key": "stat_1011760251",
+    "min_tier": 1,
+    "weight": 2,
+    "top": "+1 (Emerald)"
+   },
+   {
+    "stat": "#% increased Effect of Notable Passive Skills in Radius",
+    "key": "stat_4234573345",
+    "min_tier": 1,
+    "weight": 2.5,
+    "top": "16-24 (Time-Lost)"
+   },
+   {
+    "stat": "#% increased Effect of Small Passive Skills in Radius",
+    "key": "stat_1060572482",
+    "min_tier": 1,
+    "weight": 2,
+    "top": "16-24 (Time-Lost)"
+   },
+   {
+    "stat": "Upgrades Radius to Large",
+    "key": "stat_3891355829",
+    "min_tier": 1,
+    "weight": 1.5,
+    "top": "Time-Lost radius"
+   }
+  ],
+  "thresholds": {
+   "5ex": "2 strong on-theme lines",
+   "1div": "3-4 on-theme lines (speed + crit dmg + matching damage)",
+   "time_lost": "blank: few ex; 1 notable line: <1 div; 2 matching: several div (0.5-era)"
+  },
+  "filler": [
+   {
+    "stat": "#% increased Flask Charges gained",
+    "key": "stat_1836676211"
+   },
+   {
+    "stat": "#% increased Charm Effect Duration",
+    "key": "stat_1389754388"
+   }
+  ],
+  "note": "no 1.0 rare jewel prices found (verify); regular rare jewels cannot roll % max life"
+ }
+}

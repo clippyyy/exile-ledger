@@ -1,0 +1,1429 @@
+{
+ "note": "Live trade2 answers for the Crown Mace check of 2026-12-21 (tests/sell_test.ts MACE), sellers renamed. The estimate used to say 48.8 div.",
+ "at": 1797902785185,
+ "div": 299.2771892655367,
+ "chaos": 11.427044051593688,
+ "searches": [
+  {
+   "step_body": {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "explicit.stat_210067635",
+         "value": {
+          "min": 26
+         }
+        },
+        {
+         "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+         "value": {
+          "min": 1
+         }
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "type_filters": {
+       "filters": {
+        "category": {
+         "option": "weapon.onemace"
+        },
+        "rarity": {
+         "option": "rare"
+        },
+        "ilvl": {
+         "min": 81
+        }
+       }
+      },
+      "equipment_filters": {
+       "filters": {
+        "pdps": {
+         "min": 424
+        }
+       }
+      },
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        }
+       }
+      },
+      "trade_filters": {
+       "filters": {
+        "indexed": {
+         "option": "1week"
+        },
+        "collapse": {
+         "option": "true"
+        }
+       }
+      }
+     }
+    },
+    "sort": {
+     "price": "asc"
+    }
+   },
+   "answer": {
+    "id": "H4sIAAAAAAAAA3VQ226EIBD9F56NWe3WNvsrzYawMDaTcisMuxrDvxe12Wgbn4Bz5lyGiUUSlCK7TMx5QmfZhUWQKYibBparhS_0x8Ro9FBYYRWrWI-aIKwEqgLD4DVKpHoW8LY5nbq37uW1jN6FTjAHGCzubZdz9avxEZJy9Xpwm8wNAnc9B-Np5D5AjwM3TsV_Lk3O13zd1Fjr8c17c5WC4NOFcbflA4R3tnYWjJDLqkEEpP1QgRYK9V0_w99LesHgO6E3YOkg1Ssfn5pze15EBqM8aulCSJ5A7Rr0QsdSYdZSEOpoRbQKhj_S5gHwNbeXTmtRfnnHUkiLb84_F6U81gUCAAA",
+    "total": 1,
+    "complexity": 18,
+    "result": [
+     "e55541c768d005c810b620c0b128f3286469b1ca1831b7621cc6949cec307a7c"
+    ]
+   }
+  },
+  {
+   "step_body": {
+    "query": {
+     "status": {
+      "option": "available"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "explicit.stat_210067635",
+         "value": {
+          "min": 26
+         }
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "type_filters": {
+       "filters": {
+        "category": {
+         "option": "weapon.onemace"
+        },
+        "rarity": {
+         "option": "rare"
+        },
+        "ilvl": {
+         "min": 81
+        }
+       }
+      },
+      "equipment_filters": {
+       "filters": {
+        "pdps": {
+         "min": 392
+        }
+       }
+      },
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        }
+       }
+      },
+      "trade_filters": {
+       "filters": {
+        "indexed": {
+         "option": "2weeks"
+        },
+        "collapse": {
+         "option": "true"
+        }
+       }
+      }
+     }
+    },
+    "sort": {
+     "price": "asc"
+    }
+   },
+   "answer": {
+    "id": "H4sIAAAAAAAAA3WP227CMAyG3yXXCEER3carTAh5iZmsuUmWOAVU5d2XBAm1k3qX-PN_8KSigKSoTpNyXshZdVIwAjF8Maq8abzgz0nJw2Ol1qiNuhILhicgU8Z490yaZFsFl26_2_Vv_eFYVkfghDVgoOLe9Tmf83nm8HS-zP6zpwbBbxcei4I3BO_s1lkcQLeWAQLJcqmMGiIe-ZX-vs-5zPA3kR_QykqqNz6-NIeProkGinqtpQsheUGzaHAFjqVC1UoAs3YiWYP3f9LuhvgTa33tmMFHXGAJqRnn_AdmG2ApwQEAAA",
+    "total": 15,
+    "complexity": 17,
+    "result": [
+     "5a17bcd0c716593c45f8ef393b213a1a2c761f50a5a80595b728be73bab3454b",
+     "9bc126c99658c8d4be30d20932c17cfe74cf2e21f513357cc25dce91cfbfa4b5",
+     "a778923bf7b4b959766481496d2345c011d6ad8f329ae0239cfce1c0be96e538",
+     "653123fd499da8dd801713198aac8bc44680e4d9ddf9bd10433cb2c0f26fcff7",
+     "b7351c5c4f948a4c6be45dec434755d7fb2d7d43a408b6a1c7a0f3f10632092a",
+     "ef1177a09b9813e95d708e2ef06adb3f5ffdd3dcd87fc45d8e096d29dde3e283",
+     "a7e8288f0198077ade7984c071dcd4b8606cb127b749a0305ba08babdaa417b5",
+     "82b4a70045a5216a488105e6f11e0cc5471eec745ce601fe4a233468859b307b",
+     "4d68c8c81bba37a87de24a7e01e36a9b724e4822d3440a0882af383e499e387a",
+     "178d12a490769ad5cc80460048181f409eb97cdcc17995f168e18102ab14eb15",
+     "e55541c768d005c810b620c0b128f3286469b1ca1831b7621cc6949cec307a7c",
+     "2cf3b4ad2beb37f451e29cd56f4f841e0c90af9ab7b996fa6487bc70839f9617",
+     "6f66f2f2da85555540fa53e0fdada00d99d7434f94ce8c0be743430f672d4c6c",
+     "c571e953835ada3472d90a4ed5cd3a238cd81d0b311793bc7cb4bbaeee24c848",
+     "58914499b93923e2539ecf82ebb1f308d71e6ab76b36b3d872cb3f8a72101b72"
+    ]
+   }
+  }
+ ],
+ "fetches": [
+  [
+   {
+    "id": "5a17bcd0c716593c45f8ef393b213a1a2c761f50a5a80595b728be73bab3454b",
+    "listing": {
+     "indexed": "2026-12-20T02:40:05Z",
+     "price": {
+      "type": "~b/o",
+      "amount": 4,
+      "currency": "divine"
+     },
+     "fee": 99354,
+     "account": {
+      "name": "seller1"
+     }
+    },
+    "item": {
+     "baseType": "Akoyan Club",
+     "rarity": "Rare",
+     "ilvl": 82,
+     "identified": true,
+     "explicitMods": [
+      {
+       "description": "36% increased [Physical] Damage",
+       "hash": "stat.fractured.stat_1509134228",
+       "mods": [
+        {
+         "tier": "P5"
+        }
+       ]
+      },
+      {
+       "description": "+555 to [Accuracy|Accuracy] Rating",
+       "hash": "stat.fractured.stat_691932474",
+       "mods": [
+        {
+         "tier": "P1"
+        },
+        {
+         "tier": "P5"
+        }
+       ]
+      },
+      {
+       "description": "156% increased [Physical] Damage",
+       "hash": "stat.explicit.stat_1509134228",
+       "mods": [
+        {
+         "tier": "P2"
+        }
+       ]
+      },
+      {
+       "description": "28% increased [Attack] Speed",
+       "hash": "stat.explicit.stat_210067635",
+       "mods": [
+        {
+         "tier": "S1"
+        }
+       ]
+      },
+      {
+       "description": "Gain 18 Mana per enemy killed",
+       "hash": "stat.explicit.stat_1368271171",
+       "mods": [
+        {
+         "tier": "S4"
+        }
+       ]
+      },
+      {
+       "description": "+5 to Maximum [Rage]",
+       "hash": "stat.explicit.stat_1181501418",
+       "mods": [
+        {
+         "tier": "S2"
+        }
+       ]
+      }
+     ],
+     "extended": {
+      "dps": 419.4,
+      "pdps": 419.4,
+      "edps": 0
+     }
+    }
+   },
+   {
+    "id": "9bc126c99658c8d4be30d20932c17cfe74cf2e21f513357cc25dce91cfbfa4b5",
+    "listing": {
+     "indexed": "2026-12-19T12:20:56Z",
+     "price": {
+      "type": "~b/o",
+      "amount": 12,
+      "currency": "divine"
+     },
+     "fee": 75089,
+     "account": {
+      "name": "seller2"
+     }
+    },
+    "item": {
+     "baseType": "Strife Pick",
+     "rarity": "Rare",
+     "ilvl": 86,
+     "identified": true,
+     "explicitMods": [
+      {
+       "description": "214% increased [Physical] Damage",
+       "hash": "stat.explicit.stat_1509134228",
+       "mods": [
+        {
+         "tier": "P2"
+        },
+        {
+         "tier": "P4"
+        }
+       ]
+      },
+      {
+       "description": "+121 to [Accuracy|Accuracy] Rating",
+       "hash": "stat.explicit.stat_691932474",
+       "mods": [
+        {
+         "tier": "P4"
+        }
+       ]
+      },
+      {
+       "description": "28% increased [Attack] Speed",
+       "hash": "stat.explicit.stat_210067635",
+       "mods": [
+        {
+         "tier": "S1"
+        }
+       ]
+      },
+      {
+       "description": "+28 to [Strength|Strength]",
+       "hash": "stat.explicit.stat_4080418644",
+       "mods": [
+        {
+         "tier": "S2"
+        }
+       ]
+      },
+      {
+       "description": "Grants 5 Life per Enemy [Hit]",
+       "hash": "stat.explicit.stat_821021828",
+       "mods": [
+        {
+         "tier": "S1"
+        }
+       ]
+      },
+      {
+       "description": "Adds 7 to 161 [Lightning|Lightning] Damage",
+       "hash": "stat.desecrated.stat_3336890334",
+       "mods": [
+        {
+         "tier": "P2"
+        }
+       ]
+      }
+     ],
+     "extended": {
+      "dps": 558,
+      "pdps": 406.8,
+      "edps": 151.2
+     }
+    }
+   },
+   {
+    "id": "a778923bf7b4b959766481496d2345c011d6ad8f329ae0239cfce1c0be96e538",
+    "listing": {
+     "indexed": "2026-12-21T14:38:52Z",
+     "price": {
+      "type": "~b/o",
+      "amount": 19,
+      "currency": "divine"
+     },
+     "fee": 69903,
+     "account": {
+      "name": "seller3"
+     }
+    },
+    "item": {
+     "baseType": "Crown Mace",
+     "rarity": "Rare",
+     "ilvl": 81,
+     "identified": true,
+     "explicitMods": [
+      {
+       "description": "138% increased [Physical] Damage",
+       "hash": "stat.explicit.stat_1509134228",
+       "mods": [
+        {
+         "tier": "P3"
+        }
+       ]
+      },
+      {
+       "description": "Adds 18 to 36 [Physical|Physical] Damage",
+       "hash": "stat.explicit.stat_1940865751",
+       "mods": [
+        {
+         "tier": "P3"
+        }
+       ]
+      },
+      {
+       "description": "27% increased [Attack] Speed",
+       "hash": "stat.explicit.stat_210067635",
+       "mods": [
+        {
+         "tier": "S1"
+        }
+       ]
+      },
+      {
+       "description": "+21 to [Strength|Strength]",
+       "hash": "stat.explicit.stat_4080418644",
+       "mods": [
+        {
+         "tier": "S4"
+        }
+       ]
+      },
+      {
+       "description": "17% of Skill Mana Costs [StatConversion|Converted] to Life Costs",
+       "hash": "stat.desecrated.stat_2480498143",
+       "mods": [
+        {
+         "tier": "S1"
+        }
+       ]
+      },
+      {
+       "description": "[Gain] 20% of Damage as Extra [Lightning] Damage",
+       "hash": "stat.crafted.stat_3278136794",
+       "mods": [
+        {
+         "tier": "P1"
+        }
+       ]
+      }
+     ],
+     "extended": {
+      "dps": 473,
+      "pdps": 473,
+      "edps": 0
+     }
+    }
+   },
+   {
+    "id": "653123fd499da8dd801713198aac8bc44680e4d9ddf9bd10433cb2c0f26fcff7",
+    "listing": {
+     "indexed": "2026-12-21T16:02:35Z",
+     "price": {
+      "type": "~b/o",
+      "amount": 20,
+      "currency": "divine"
+     },
+     "fee": 86613,
+     "account": {
+      "name": "seller4"
+     }
+    },
+    "item": {
+     "baseType": "Marauding Mace",
+     "rarity": "Rare",
+     "ilvl": 82,
+     "identified": true,
+     "explicitMods": [
+      {
+       "description": "+130 to [Accuracy|Accuracy] Rating",
+       "hash": "stat.fractured.stat_691932474",
+       "mods": [
+        {
+         "tier": "P5"
+        }
+       ]
+      },
+      {
+       "description": "+27 to [Strength|Strength]",
+       "hash": "stat.fractured.stat_4080418644",
+       "mods": [
+        {
+         "tier": "S3"
+        }
+       ]
+      },
+      {
+       "description": "169% increased [Physical] Damage",
+       "hash": "stat.explicit.stat_1509134228",
+       "mods": [
+        {
+         "tier": "P2"
+        }
+       ]
+      },
+      {
+       "description": "Adds 5 to 9 [Physical|Physical] Damage",
+       "hash": "stat.explicit.stat_1940865751",
+       "mods": [
+        {
+         "tier": "P8"
+        }
+       ]
+      },
+      {
+       "description": "27% increased [Attack] Speed",
+       "hash": "stat.explicit.stat_210067635",
+       "mods": [
+        {
+         "tier": "S1"
+        }
+       ]
+      },
+      {
+       "description": "+2 to Level of all [Attack] Skills",
+       "hash": "stat.crafted.stat_3035140377",
+       "mods": [
+        {
+         "tier": "S1"
+        }
+       ]
+      }
+     ],
+     "extended": {
+      "dps": 407.62,
+      "pdps": 407.62,
+      "edps": 0
+     }
+    }
+   },
+   {
+    "id": "b7351c5c4f948a4c6be45dec434755d7fb2d7d43a408b6a1c7a0f3f10632092a",
+    "listing": {
+     "indexed": "2026-12-21T23:31:16Z",
+     "price": {
+      "type": "~b/o",
+      "amount": 30,
+      "currency": "divine"
+     },
+     "fee": 88719,
+     "account": {
+      "name": "seller5"
+     }
+    },
+    "item": {
+     "baseType": "Akoyan Club",
+     "rarity": "Rare",
+     "ilvl": 81,
+     "identified": true,
+     "explicitMods": [
+      {
+       "description": "145% increased [Physical] Damage",
+       "hash": "stat.explicit.stat_1509134228",
+       "mods": [
+        {
+         "tier": "P3"
+        }
+       ]
+      },
+      {
+       "description": "26% increased [Attack] Speed",
+       "hash": "stat.explicit.stat_210067635",
+       "mods": [
+        {
+         "tier": "S1"
+        }
+       ]
+      },
+      {
+       "description": "25% reduced [Attributes|Attribute] Requirements",
+       "hash": "stat.explicit.stat_3639275092",
+       "mods": [
+        {
+         "tier": "S3"
+        }
+       ]
+      },
+      {
+       "description": "+29 to [Strength|Strength]",
+       "hash": "stat.explicit.stat_4080418644",
+       "mods": [
+        {
+         "tier": "S2"
+        }
+       ]
+      },
+      {
+       "description": "[Empowered|Empowered Attacks] deal 42% increased Damage",
+       "hash": "stat.desecrated.stat_1569101201",
+       "mods": [
+        {
+         "tier": "P1"
+        }
+       ]
+      },
+      {
+       "description": "Adds 17 to 33 [Physical|Physical] Damage",
+       "hash": "stat.crafted.stat_1940865751",
+       "mods": [
+        {
+         "tier": "P3"
+        }
+       ]
+      }
+     ],
+     "extended": {
+      "dps": 510.65,
+      "pdps": 510.65,
+      "edps": 0
+     }
+    }
+   },
+   {
+    "id": "ef1177a09b9813e95d708e2ef06adb3f5ffdd3dcd87fc45d8e096d29dde3e283",
+    "listing": {
+     "indexed": "2026-12-21T11:00:09Z",
+     "price": {
+      "type": "~b/o",
+      "amount": 35,
+      "currency": "divine"
+     },
+     "fee": 87734,
+     "account": {
+      "name": "seller6"
+     }
+    },
+    "item": {
+     "baseType": "Marauding Mace",
+     "rarity": "Rare",
+     "ilvl": 82,
+     "identified": true,
+     "explicitMods": [
+      {
+       "description": "Adds 2 to 56 [Lightning|Lightning] Damage",
+       "hash": "stat.fractured.stat_3336890334",
+       "mods": [
+        {
+         "tier": "P6"
+        }
+       ]
+      },
+      {
+       "description": "Spend an [Charges|Endurance Charge] if able when you [Slam] to [Trigger] Crater",
+       "hash": "stat.fractured.stat_3114348029",
+       "mods": [
+        {
+         "tier": "S1"
+        }
+       ]
+      },
+      {
+       "description": "118% increased [Physical] Damage",
+       "hash": "stat.explicit.stat_1509134228",
+       "mods": [
+        {
+         "tier": "P4"
+        }
+       ]
+      },
+      {
+       "description": "26% increased [Attack] Speed",
+       "hash": "stat.explicit.stat_210067635",
+       "mods": [
+        {
+         "tier": "S1"
+        }
+       ]
+      },
+      {
+       "description": "[ArmourBreak|Break Armour] equal to 4% of [Physical|Physical Damage] dealt",
+       "hash": "stat.desecrated.stat_1103616075",
+       "mods": [
+        {
+         "tier": "S1"
+        }
+       ]
+      },
+      {
+       "description": "Adds 22 to 32 [Physical|Physical] Damage",
+       "hash": "stat.crafted.stat_1940865751",
+       "mods": [
+        {
+         "tier": "P3"
+        }
+       ]
+      }
+     ],
+     "extended": {
+      "dps": 466.65,
+      "pdps": 413.58,
+      "edps": 53.07
+     }
+    }
+   },
+   {
+    "id": "a7e8288f0198077ade7984c071dcd4b8606cb127b749a0305ba08babdaa417b5",
+    "listing": {
+     "indexed": "2026-12-21T03:52:28Z",
+     "price": {
+      "type": "~b/o",
+      "amount": 40,
+      "currency": "divine"
+     },
+     "fee": 68751,
+     "account": {
+      "name": "seller7"
+     }
+    },
+    "item": {
+     "baseType": "Crown Mace",
+     "rarity": "Rare",
+     "ilvl": 81,
+     "identified": true,
+     "explicitMods": [
+      {
+       "description": "160% increased [Physical] Damage",
+       "hash": "stat.explicit.stat_1509134228",
+       "mods": [
+        {
+         "tier": "P2"
+        }
+       ]
+      },
+      {
+       "description": "Adds 26 to 42 [Cold|Cold] Damage",
+       "hash": "stat.explicit.stat_1037193709",
+       "mods": [
+        {
+         "tier": "P5"
+        }
+       ]
+      },
+      {
+       "description": "27% increased [Attack] Speed",
+       "hash": "stat.explicit.stat_210067635",
+       "mods": [
+        {
+         "tier": "S1"
+        }
+       ]
+      },
+      {
+       "description": "+29 to [Strength|Strength]",
+       "hash": "stat.explicit.stat_4080418644",
+       "mods": [
+        {
+         "tier": "S2"
+        }
+       ]
+      },
+      {
+       "description": "18% of Skill Mana Costs [StatConversion|Converted] to Life Costs",
+       "hash": "stat.desecrated.stat_2480498143",
+       "mods": [
+        {
+         "tier": "S1"
+        }
+       ]
+      },
+      {
+       "description": "Adds 23 to 31 [Physical|Physical] Damage",
+       "hash": "stat.crafted.stat_1940865751",
+       "mods": [
+        {
+         "tier": "P3"
+        }
+       ]
+      }
+     ],
+     "extended": {
+      "dps": 539.22,
+      "pdps": 480.74,
+      "edps": 58.48
+     }
+    }
+   },
+   {
+    "id": "82b4a70045a5216a488105e6f11e0cc5471eec745ce601fe4a233468859b307b",
+    "listing": {
+     "indexed": "2026-12-21T22:05:59Z",
+     "price": {
+      "type": "~b/o",
+      "amount": 60,
+      "currency": "divine"
+     },
+     "fee": 72789,
+     "account": {
+      "name": "seller8"
+     }
+    },
+    "item": {
+     "baseType": "Torment Club",
+     "rarity": "Rare",
+     "ilvl": 81,
+     "identified": true,
+     "explicitMods": [
+      {
+       "description": "Causes 79% increased [Stun|Stun] Buildup",
+       "hash": "stat.fractured.stat_791928121",
+       "mods": [
+        {
+         "tier": "S1"
+        }
+       ]
+      },
+      {
+       "description": "176% increased [Physical] Damage",
+       "hash": "stat.explicit.stat_1509134228",
+       "mods": [
+        {
+         "tier": "P4"
+        },
+        {
+         "tier": "P3"
+        }
+       ]
+      },
+      {
+       "description": "Adds 18 to 33 [Physical|Physical] Damage",
+       "hash": "stat.explicit.stat_1940865751",
+       "mods": [
+        {
+         "tier": "P3"
+        }
+       ]
+      },
+      {
+       "description": "+143 to [Accuracy|Accuracy] Rating",
+       "hash": "stat.explicit.stat_691932474",
+       "mods": [
+        {
+         "tier": "P3"
+        }
+       ]
+      },
+      {
+       "description": "28% increased [Attack] Speed",
+       "hash": "stat.explicit.stat_210067635",
+       "mods": [
+        {
+         "tier": "S1"
+        }
+       ]
+      },
+      {
+       "description": "[LifeLeech|Leeches] 7.9% of [Physical|Physical] Damage as Life",
+       "hash": "stat.explicit.stat_55876295",
+       "mods": [
+        {
+         "tier": "S3"
+        }
+       ]
+      }
+     ],
+     "extended": {
+      "dps": 528.24,
+      "pdps": 528.24,
+      "edps": 0
+     }
+    }
+   },
+   {
+    "id": "4d68c8c81bba37a87de24a7e01e36a9b724e4822d3440a0882af383e499e387a",
+    "listing": {
+     "indexed": "2026-12-21T18:43:42Z",
+     "price": {
+      "type": "~b/o",
+      "amount": 60,
+      "currency": "divine"
+     },
+     "fee": 87776,
+     "account": {
+      "name": "seller9"
+     }
+    },
+    "item": {
+     "baseType": "Marauding Mace",
+     "rarity": "Rare",
+     "ilvl": 81,
+     "identified": true,
+     "explicitMods": [
+      {
+       "description": "78% increased [ElementalDamage|Elemental] Damage with [Attack|Attacks]",
+       "hash": "stat.fractured.stat_387439868",
+       "mods": [
+        {
+         "tier": "P2"
+        }
+       ]
+      },
+      {
+       "description": "151% increased [Physical] Damage",
+       "hash": "stat.explicit.stat_1509134228",
+       "mods": [
+        {
+         "tier": "P3"
+        }
+       ]
+      },
+      {
+       "description": "28% increased [Attack] Speed",
+       "hash": "stat.explicit.stat_210067635",
+       "mods": [
+        {
+         "tier": "S1"
+        }
+       ]
+      },
+      {
+       "description": "Causes 72% increased [Stun|Stun] Buildup",
+       "hash": "stat.explicit.stat_791928121",
+       "mods": [
+        {
+         "tier": "S1"
+        }
+       ]
+      },
+      {
+       "description": "Adds 15 to 20 [Physical|Physical] Damage",
+       "hash": "stat.desecrated.stat_1940865751",
+       "mods": [
+        {
+         "tier": "P5"
+        }
+       ]
+      },
+      {
+       "description": "+2 to Level of all [Attack] Skills",
+       "hash": "stat.crafted.stat_3035140377",
+       "mods": [
+        {
+         "tier": "S1"
+        }
+       ]
+      }
+     ],
+     "extended": {
+      "dps": 433.84,
+      "pdps": 433.84,
+      "edps": 0
+     }
+    }
+   },
+   {
+    "id": "178d12a490769ad5cc80460048181f409eb97cdcc17995f168e18102ab14eb15",
+    "listing": {
+     "indexed": "2026-12-20T09:12:10Z",
+     "price": {
+      "type": "~b/o",
+      "amount": 80,
+      "currency": "divine"
+     },
+     "fee": 94413,
+     "account": {
+      "name": "seller10"
+     }
+    },
+    "item": {
+     "baseType": "Akoyan Club",
+     "rarity": "Rare",
+     "ilvl": 81,
+     "identified": true,
+     "explicitMods": [
+      {
+       "description": "57% increased [Physical] Damage",
+       "hash": "stat.fractured.stat_1509134228",
+       "mods": [
+        {
+         "tier": "P3"
+        }
+       ]
+      },
+      {
+       "description": "+144 to [Accuracy|Accuracy] Rating",
+       "hash": "stat.fractured.stat_691932474",
+       "mods": [
+        {
+         "tier": "P3"
+        }
+       ]
+      },
+      {
+       "description": "149% increased [Physical] Damage",
+       "hash": "stat.explicit.stat_1509134228",
+       "mods": [
+        {
+         "tier": "P3"
+        }
+       ]
+      },
+      {
+       "description": "Adds 83 to 114 [Fire|Fire] Damage",
+       "hash": "stat.explicit.stat_709508406",
+       "mods": [
+        {
+         "tier": "P2"
+        }
+       ]
+      },
+      {
+       "description": "27% increased [Attack] Speed",
+       "hash": "stat.explicit.stat_210067635",
+       "mods": [
+        {
+         "tier": "S1"
+        }
+       ]
+      },
+      {
+       "description": "Causes 76% increased [Stun|Stun] Buildup",
+       "hash": "stat.explicit.stat_791928121",
+       "mods": [
+        {
+         "tier": "S1"
+        }
+       ]
+      },
+      {
+       "description": "+2 to Level of all [Attack] Skills",
+       "hash": "stat.crafted.stat_3035140377",
+       "mods": [
+        {
+         "tier": "S1"
+        }
+       ]
+      }
+     ],
+     "extended": {
+      "dps": 610.54,
+      "pdps": 435.21,
+      "edps": 175.33
+     }
+    }
+   }
+  ],
+  [
+   {
+    "id": "e55541c768d005c810b620c0b128f3286469b1ca1831b7621cc6949cec307a7c",
+    "listing": {
+     "indexed": "2026-12-21T21:08:57Z",
+     "price": {
+      "type": "~b/o",
+      "amount": 170,
+      "currency": "divine"
+     },
+     "fee": 78483,
+     "account": {
+      "name": "seller11"
+     }
+    },
+    "item": {
+     "baseType": "Marauding Mace",
+     "rarity": "Rare",
+     "ilvl": 81,
+     "identified": true,
+     "explicitMods": [
+      {
+       "description": "167% increased [Physical] Damage",
+       "hash": "stat.explicit.stat_1509134228",
+       "mods": [
+        {
+         "tier": "P2"
+        }
+       ]
+      },
+      {
+       "description": "Adds 16 to 26 [Physical|Physical] Damage",
+       "hash": "stat.explicit.stat_1940865751",
+       "mods": [
+        {
+         "tier": "P4"
+        }
+       ]
+      },
+      {
+       "description": "28% increased [Attack] Speed",
+       "hash": "stat.explicit.stat_210067635",
+       "mods": [
+        {
+         "tier": "S1"
+        }
+       ]
+      },
+      {
+       "description": "Grants 5 Life per Enemy [Hit]",
+       "hash": "stat.explicit.stat_821021828",
+       "mods": [
+        {
+         "tier": "S1"
+        }
+       ]
+      },
+      {
+       "description": "20% [Surpassing] chance for [Slam] Skills you use yourself to cause an [Aftershock]",
+       "hash": "stat.explicit.stat_2045949233",
+       "mods": [
+        {
+         "tier": "S2"
+        }
+       ]
+      }
+     ],
+     "extended": {
+      "dps": 463.5,
+      "pdps": 463.5,
+      "edps": 0
+     }
+    }
+   },
+   {
+    "id": "2cf3b4ad2beb37f451e29cd56f4f841e0c90af9ab7b996fa6487bc70839f9617",
+    "listing": {
+     "indexed": "2026-12-20T10:10:14Z",
+     "price": {
+      "type": "~b/o",
+      "amount": 200,
+      "currency": "divine"
+     },
+     "fee": 89841,
+     "account": {
+      "name": "seller12"
+     }
+    },
+    "item": {
+     "baseType": "Flanged Mace",
+     "rarity": "Rare",
+     "ilvl": 81,
+     "identified": true,
+     "explicitMods": [
+      {
+       "description": "156% increased [Physical] Damage",
+       "hash": "stat.explicit.stat_1509134228",
+       "mods": [
+        {
+         "tier": "P2"
+        }
+       ]
+      },
+      {
+       "description": "Adds 20 to 34 [Physical|Physical] Damage",
+       "hash": "stat.explicit.stat_1940865751",
+       "mods": [
+        {
+         "tier": "P4"
+        }
+       ]
+      },
+      {
+       "description": "92% increased [ElementalDamage|Elemental] Damage with [Attack|Attacks]",
+       "hash": "stat.explicit.stat_387439868",
+       "mods": [
+        {
+         "tier": "P1"
+        }
+       ]
+      },
+      {
+       "description": "28% increased [Attack] Speed",
+       "hash": "stat.explicit.stat_210067635",
+       "mods": [
+        {
+         "tier": "S1"
+        }
+       ]
+      },
+      {
+       "description": "+7 to Maximum [Rage]",
+       "hash": "stat.explicit.stat_1181501418",
+       "mods": [
+        {
+         "tier": "S2"
+        }
+       ]
+      },
+      {
+       "description": "30% [Surpassing] chance for [Slam] Skills you use yourself to cause an [Aftershock]",
+       "hash": "stat.explicit.stat_2045949233",
+       "mods": [
+        {
+         "tier": "S1"
+        }
+       ]
+      }
+     ],
+     "extended": {
+      "dps": 532.89,
+      "pdps": 532.89,
+      "edps": 0
+     }
+    }
+   },
+   {
+    "id": "6f66f2f2da85555540fa53e0fdada00d99d7434f94ce8c0be743430f672d4c6c",
+    "listing": {
+     "indexed": "2026-12-21T21:32:30Z",
+     "price": {
+      "type": "~b/o",
+      "amount": 280,
+      "currency": "divine"
+     },
+     "fee": 86783,
+     "account": {
+      "name": "seller13"
+     }
+    },
+    "item": {
+     "baseType": "Strife Pick",
+     "rarity": "Rare",
+     "ilvl": 81,
+     "identified": true,
+     "explicitMods": [
+      {
+       "description": "Adds 29 to 48 [Physical|Physical] Damage",
+       "hash": "stat.fractured.stat_1940865751",
+       "mods": [
+        {
+         "tier": "P1"
+        }
+       ]
+      },
+      {
+       "description": "Adds 43 to 76 [Cold|Cold] Damage",
+       "hash": "stat.fractured.stat_1037193709",
+       "mods": [
+        {
+         "tier": "P3"
+        }
+       ]
+      },
+      {
+       "description": "101% increased [Physical] Damage",
+       "hash": "stat.explicit.stat_1509134228",
+       "mods": [
+        {
+         "tier": "P5"
+        }
+       ]
+      },
+      {
+       "description": "28% increased [Attack] Speed",
+       "hash": "stat.explicit.stat_210067635",
+       "mods": [
+        {
+         "tier": "S1"
+        }
+       ]
+      },
+      {
+       "description": "Skills which create Fissures have a 50% chance to create an additional Fissure",
+       "hash": "stat.explicit.stat_2544540062",
+       "mods": [
+        {
+         "tier": "S1"
+        }
+       ]
+      },
+      {
+       "description": "[ArmourBreak|Break Armour] equal to 4% of [Physical|Physical Damage] dealt",
+       "hash": "stat.desecrated.stat_1103616075",
+       "mods": [
+        {
+         "tier": "S1"
+        }
+       ]
+      }
+     ],
+     "extended": {
+      "dps": 576.9,
+      "pdps": 469.8,
+      "edps": 107.1
+     }
+    }
+   },
+   {
+    "id": "c571e953835ada3472d90a4ed5cd3a238cd81d0b311793bc7cb4bbaeee24c848",
+    "listing": {
+     "indexed": "2026-12-21T18:08:20Z",
+     "price": {
+      "type": "~b/o",
+      "amount": 696,
+      "currency": "divine"
+     },
+     "fee": 114684,
+     "account": {
+      "name": "seller14"
+     }
+    },
+    "item": {
+     "baseType": "Fortified Hammer",
+     "rarity": "Rare",
+     "ilvl": 81,
+     "identified": true,
+     "explicitMods": [
+      {
+       "description": "[Trigger] Skittering Stone on [Slam]",
+       "hash": "stat.fractured.stat_4101210464",
+       "mods": [
+        {
+         "tier": "S1"
+        }
+       ]
+      },
+      {
+       "description": "165% increased [Physical] Damage",
+       "hash": "stat.fractured.stat_1509134228",
+       "mods": [
+        {
+         "tier": "P2"
+        }
+       ]
+      },
+      {
+       "description": "83% increased [Physical] Damage",
+       "hash": "stat.explicit.stat_1509134228",
+       "mods": [
+        {
+         "tier": "P1"
+        }
+       ]
+      },
+      {
+       "description": "+184 to [Accuracy|Accuracy] Rating",
+       "hash": "stat.explicit.stat_691932474",
+       "mods": [
+        {
+         "tier": "P1"
+        }
+       ]
+      },
+      {
+       "description": "+3 to Level of all [Melee|Melee] Skills",
+       "hash": "stat.explicit.stat_9187492",
+       "mods": [
+        {
+         "tier": "S1"
+        }
+       ]
+      },
+      {
+       "description": "Adds 26 to 43 [Physical|Physical] Damage",
+       "hash": "stat.desecrated.stat_1940865751",
+       "mods": [
+        {
+         "tier": "P3"
+        }
+       ]
+      },
+      {
+       "description": "29% increased [Attack] Speed",
+       "hash": "stat.crafted.stat_210067635",
+       "mods": [
+        {
+         "tier": "S2"
+        }
+       ]
+      }
+     ],
+     "extended": {
+      "dps": 903.84,
+      "pdps": 903.84,
+      "edps": 0
+     }
+    }
+   },
+   {
+    "id": "58914499b93923e2539ecf82ebb1f308d71e6ab76b36b3d872cb3f8a72101b72",
+    "listing": {
+     "indexed": "2026-12-22T00:16:24Z",
+     "price": {
+      "type": "~b/o",
+      "amount": 1500,
+      "currency": "divine"
+     },
+     "fee": 118290,
+     "account": {
+      "name": "seller15"
+     }
+    },
+    "item": {
+     "baseType": "Flanged Mace",
+     "rarity": "Rare",
+     "ilvl": 82,
+     "identified": true,
+     "explicitMods": [
+      {
+       "description": "Gain 37 Mana per enemy killed",
+       "hash": "stat.fractured.stat_1368271171",
+       "mods": [
+        {
+         "tier": "S1"
+        }
+       ]
+      },
+      {
+       "description": "+4 to Level of all [Melee|Melee] Skills",
+       "hash": "stat.fractured.stat_9187492",
+       "mods": [
+        {
+         "tier": "S1"
+        }
+       ]
+      },
+      {
+       "description": "253% increased [Physical] Damage",
+       "hash": "stat.explicit.stat_1509134228",
+       "mods": [
+        {
+         "tier": "P1"
+        },
+        {
+         "tier": "P1"
+        }
+       ]
+      },
+      {
+       "description": "Adds 38 to 62 [Physical|Physical] Damage",
+       "hash": "stat.explicit.stat_1940865751",
+       "mods": [
+        {
+         "tier": "P1"
+        }
+       ]
+      },
+      {
+       "description": "+200 to [Accuracy|Accuracy] Rating",
+       "hash": "stat.explicit.stat_691932474",
+       "mods": [
+        {
+         "tier": "P1"
+        }
+       ]
+      },
+      {
+       "description": "26% increased [Attack] Speed",
+       "hash": "stat.desecrated.stat_210067635",
+       "mods": [
+        {
+         "tier": "S1"
+        }
+       ]
+      }
+     ],
+     "extended": {
+      "dps": 908.6,
+      "pdps": 908.6,
+      "edps": 0
+     }
+    }
+   }
+  ]
+ ]
+}

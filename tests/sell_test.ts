@@ -1,0 +1,397 @@
+import { parseItem } from "../src/items.ts";
+import {
+  appraise,
+  band,
+  bestRolls,
+  buildQuery,
+  check,
+  clean,
+  confidence,
+  estimate,
+  type Listing,
+  minFor,
+  poolFor,
+  ratioFor,
+  readListing,
+  score,
+  Seller,
+  tierFromPool,
+  topRange,
+} from "../src/sell.ts";
+import type { Market, SearchAnswer } from "../src/trade2.ts";
+import { Pacer } from "../src/util.ts";
+
+const root = new URL("../", import.meta.url);
+const load = (f: string) => JSON.parse(Deno.readTextFileSync(new URL(f, root)));
+const stats = load("data/stats.json"), equipment = Object.keys(load("data/equipment.json"));
+const table = load("data/value_mods.json"), pools = load("data/pools.json"), bases = load("data/gear.json").bases;
+const searchSample = load("tests/fixtures/trade2_search_sample.json");
+const fetchSample = load("tests/fixtures/trade2_fetch_sample.json");
+const parse = (t: string) => parseItem(t, stats, equipment)!;
+function eq(a: unknown, b: unknown) {
+  const x = JSON.stringify(a), y = JSON.stringify(b);
+  if (x !== y) throw new Error(`got ${x}\nwant ${y}`);
+}
+function ok(c: boolean, what: string) {
+  if (!c) throw new Error(what);
+}
+// deno-lint-ignore no-explicit-any
+const stat = (q: any, id: string) => q.query.stats.flatMap((g: any) => g.filters).find((f: any) => f.id === id);
+
+const MACE = `Item Class: One Hand Maces
+Rarity: Rare
+Doom Knell
+Crown Mace
+--------
+Quality: +20% (augmented)
+Physical Damage: 181-362 (augmented)
+Critical Hit Chance: 5.00%
+Attacks per Second: 1.70 (augmented)
+--------
+Requires: Level 72, 149 Str
+--------
+Item Level: 81
+--------
+{ Prefix Modifier "Tyrannical" (Tier: 1) — Damage, Physical, Attack }
+172(170-179)% increased Physical Damage
+{ Prefix Modifier "Flaring" (Tier: 2) — Damage, Physical, Attack }
+Adds 21(19-28) to 40(33-49) Physical Damage
+{ Suffix Modifier "of Celebration" (Tier: 1) — Attack, Speed }
+26(26-28)% increased Attack Speed
+{ Suffix Modifier "of the Gorilla" (Tier: 5) — Attribute }
++21(21-24) to Strength
+`;
+
+const RING = `Item Class: Rings
+Rarity: Rare
+Gale Loop
+Ruby Ring
+--------
+Item Level: 79
+--------
++27% to Fire Resistance (implicit)
+--------
+Adds 7 to 13 Physical Damage to Attacks
++31% to Cold Resistance
++34% to Lightning Resistance
++52 to maximum Life
+`;
+
+Deno.test("a detailed copy keeps each mod's affix, tier, roll range and hybrid group", () => {
+  const i = parse(`Item Class: Bows
+Rarity: Rare
+Oblivion Strike
+Rider Bow
+--------
+Item Level: 80
+--------
+{ Prefix Modifier "Shocking" (Tier: 4) — Damage, Elemental, Lightning, Attack }
+Adds 5(1-5) to 82(62-89) Lightning Damage
+{ Suffix Modifier "of Radiance" (Tier: 1) — Attack }
++57(41-60) to Accuracy Rating
+15% increased Light Radius
+`);
+  eq(i.mods.map((m) => [m.affix, m.tier, m.range ?? null, m.group]), [
+    ["prefix", 4, [31.5, 47], 1],
+    ["suffix", 1, [41, 60], 2],
+    ["suffix", 1, null, 2], // a fixed number has no range; same affix as the accuracy
+  ]);
+  // A plain copy has none of it.
+  eq(parse(RING).mods.map((m) => [m.affix ?? null, m.tier ?? null, m.range ?? null]).at(-1), [null, null, null]);
+});
+
+Deno.test("tiers come from the tables when the copy has none", () => {
+  eq(topRange("26-39 to 44-66 (T1 ilvl 75)"), [35, 52.5]);
+  eq(topRange("170-179 (T1 ilvl 82); hybrid"), [170, 179]);
+  eq(topRange("+4 (verify) (T1 ilvl 81)"), [4, 4]);
+  eq(topRange("1H 88-101 to 133-154 / 2H 123-143 to 187-216 (ilvl 81)"), [110.5, 127.5]);
+  eq(topRange("1H 88-101 to 133-154 / 2H 123-143 to 187-216", true), [155, 179.5]);
+  const pool = pools["weapon.twosword"];
+  eq(tierFromPool("stat_1940865751", 50, pool), { tier: 1, range: [46, 68.5], top: [46, 68.5] });
+  eq(tierFromPool("stat_1940865751", 40, pool)?.tier, 2);
+  const ring = parse(RING);
+  ok(poolFor(ring, pools, bases) === pools.ring, "rings use the ring pool");
+});
+
+Deno.test("appraise: price mods at their tier, pDPS, open affixes", () => {
+  const ap = appraise(parse(MACE), table, pools, bases)!;
+  eq(ap.tops.map((t) => [t.pm.key, t.tier]), [["stat_1509134228", 1], ["stat_1940865751", 2], ["stat_210067635", 1]]);
+  eq(Math.round(ap.pdps), 462);
+  eq(ap.open, { prefixes: 1, suffixes: 1 });
+  ok(ap.craftBase, "T1 mods, open affixes and item level 81 make a crafting base");
+  ok(ap.grade >= 1, "a crafting base is worth a look");
+  // A life-and-resistance ring is filler.
+  const ring = appraise(parse(RING), table, pools, bases)!;
+  ok(ring.grade <= 1, `ring grade ${ring.grade}`);
+  eq(appraise(parse(MACE.replace("Rarity: Rare", "Rarity: Magic")), table, pools, bases), null);
+});
+
+Deno.test("Part 1: minimums follow the tier, and each step loosens the search", () => {
+  const item = parse(MACE), ap = appraise(item, table, pools, bases)!;
+  // max(bottom of tier, roll - 10% of the tier's width)
+  eq(minFor(ap.tops[0], false), 171.1);
+  eq(minFor(ap.tops[0], true), 137.6);
+  const q0 = buildQuery(item, ap, 0);
+  // deno-lint-ignore no-explicit-any
+  const f = q0.query.filters as any;
+  eq(q0.query.status, { option: "securable" });
+  eq(f.type_filters.filters, { category: { option: "weapon.onemace" }, rarity: { option: "rare" }, ilvl: { min: 81 } });
+  eq(f.equipment_filters.filters.pdps, { min: 424 });
+  eq(f.misc_filters.filters.corrupted, { option: "false" });
+  eq(f.trade_filters.filters, { indexed: { option: "1week" }, collapse: { option: "true" } });
+  ok(!("type" in q0.query), "martial weapons search the whole class: pDPS stands for the base");
+  // pDPS covers %phys and flat phys; attack speed and the open prefix stay.
+  eq(stat(q0, "explicit.stat_1509134228"), undefined);
+  eq(stat(q0, "explicit.stat_210067635"), { id: "explicit.stat_210067635", value: { min: 26 } });
+  eq(stat(q0, "pseudo.pseudo_number_of_empty_prefix_mods"), { id: "pseudo.pseudo_number_of_empty_prefix_mods", value: { min: 1 } });
+  eq(q0.sort, { price: "asc" });
+  const q2 = buildQuery(item, ap, 2);
+  eq(q2.query.status, { option: "available" });
+  // deno-lint-ignore no-explicit-any
+  eq((q2.query.filters as any).trade_filters.filters.indexed, { option: "2weeks" });
+  eq(stat(q2, "pseudo.pseudo_number_of_empty_prefix_mods"), undefined);
+
+  // Rings: resistances count as one, with the base left open.
+  const ring = parse(RING), rq = buildQuery(ring, appraise(ring, table, pools, bases)!, 0);
+  // deno-lint-ignore no-explicit-any
+  const res = (rq.query.stats as any[]).find((g) => g.type === "count");
+  eq(res.value, { min: 2 });
+  eq(res.filters.map((x: { id: string }) => x.id), ["explicit.stat_3372524247", "explicit.stat_4220027924", "explicit.stat_1671376347"]);
+  eq(res.filters[0].value, { min: 26 });
+  ok(!("type" in rq.query), "jewellery searches every base");
+});
+
+const rates = { div: 300, toEx: (c: string) => ({ exalted: 1, divine: 300, chaos: 0.05 })[c] ?? null };
+
+Deno.test("Part 2: listings from a real fetch", () => {
+  const ls = fetchSample.result.map((r: unknown) => readListing(r, rates.toEx));
+  eq(ls.map((l: Listing) => [l.ex, l.buyout, l.ilvl, Math.round(l.pdps)]), [[1, true, 80, 223], [1, true, 81, 267], [1, true, 79, 287]]);
+  eq(ls[0].lines[0], { key: "stat_1509134228", value: 125, tier: "P4", text: "125% increased Physical Damage" });
+  // A hybrid and a plain %phys add up on one line, with both tiers.
+  eq(ls[1].lines[0].tier, "P2+P7");
+  eq(readListing({ ...fetchSample.result[0], listing: { ...fetchSample.result[0].listing, price: { amount: 3, currency: "gold-coin" } } }, rates.toEx), null);
+});
+
+const at = Date.parse("2026-12-22T00:00:00Z");
+function fake(ex: number, account: string, o: Partial<Listing> = {}): Listing {
+  return { id: crypto.randomUUID(), ex, amount: ex, currency: "exalted", at: at - 3600_000, account, buyout: true, lines: [], pdps: 0, def: { ar: 0, ev: 0, es: 0 }, ilvl: 80, ...o };
+}
+
+Deno.test("cleaning: sellers, price fixers, stale, outliers, bait", () => {
+  const ls = [
+    ...[10, 11, 12, 13, 14, 15, 16, 18].map((p, i) => fake(p, `a${i}`)),
+    fake(20, "a0"), fake(21, "a0"), // third from one seller
+    fake(5, "fix"), fake(5, "fix"), fake(5.2, "fix"), // holding the price down
+    fake(9, "old", { at: at - 20 * 86400_000 }),
+    fake(900, "moon"),
+  ];
+  const { kept, dropped, fixers } = clean(ls, at);
+  eq(fixers, 1);
+  const why = Object.fromEntries(dropped.map((d) => [`${d.listing.account}:${d.listing.ex}`, d.why]));
+  eq(why["a0:21"], "third from one seller");
+  eq(why["fix:5.2"], "same seller, many at one low price");
+  eq(why["old:9"], "listed over two weeks ago");
+  eq(why["moon:900"], "far from the rest");
+  eq(kept.map((l) => l.ex), [10, 11, 12, 13, 14, 15, 16, 18, 20]);
+  // A whisper listing far under the rest is bait.
+  const bait = clean([fake(1, "w", { buyout: false }), fake(10, "x"), fake(11, "y")], at);
+  eq(bait.kept.map((l) => l.ex), [10, 11]);
+});
+
+Deno.test("estimate: a quick-sale price at the low end, with a confidence", () => {
+  const ls = [10, 11, 12, 13, 14, 15, 16, 18].map((p, i) => fake(p, `a${i}`));
+  // As good as these: undercut the cheapest of them.
+  const same = estimate(ls, 2, () => 2, at)!;
+  eq([same.ex, same.low, same.high], [10, 10, 13]);
+  // Better than all of them lifts the price a little, never by the score ratio alone.
+  const better = estimate(ls, 5.5, () => 2.5, at)!;
+  eq([better.ex, better.high], [13.75, 16.25]);
+  ok(estimate(ls, 5.5, () => 2.5, at, 2)!.ex === 11, "a loosened search doesn't lift the price at all");
+  eq([ratioFor(9, 0), ratioFor(9, 0, 1), ratioFor(0, 9)], [1.25, 1, 0.5]);
+  eq(confidence({ n: 8, step: 0, low: 10, high: 15, buyoutShare: 1, fixers: 0 }), "High");
+  eq(confidence({ n: 5, step: 2, low: 10, high: 15, buyoutShare: 1, fixers: 0 }), "Medium");
+  eq(confidence({ n: 8, step: 3, low: 2, high: 20, buyoutShare: 0.2, fixers: 1 }), "Low");
+  eq(confidence({ n: 2, step: 0, low: 10, high: 11, buyoutShare: 1, fixers: 0 }), "Low");
+  eq([band(4.9, 300), band(5, 300), band(299, 300), band(300, 300), band(1e6, null)], ["quiet", "list", "list", "divine", "list"]);
+});
+
+Deno.test("scores: the same sum for the item and each listing", () => {
+  const item = parse(MACE), cls = table["weapon.onemace"], best = bestRolls(item, table, undefined);
+  eq(best.get("stat_1509134228"), 179);
+  // On martial weapons pDPS stands in for %phys, flat phys and attack speed.
+  const s = score(cls, best, [{ key: "stat_1509134228", value: 179 }], 400, { ar: 0, ev: 0, es: 0 });
+  eq(s, 2);
+});
+
+/** Stands in for the trade site: answers from the saved fixtures, and counts what it was asked. */
+function market(totals: number[], room = { searches: 30, fetches: 50, wait: 0 }) {
+  const asked: unknown[] = [], fetched: string[][] = [];
+  const m: Market = {
+    room: () => room,
+    search: (_league: string, body: unknown): Promise<SearchAnswer> => {
+      asked.push(body);
+      const total = totals[asked.length - 1] ?? 0;
+      return Promise.resolve({ ...searchSample, total, result: searchSample.result.slice(0, Math.min(total, 20)) });
+    },
+    fetch: (ids: string[]) => {
+      fetched.push(ids);
+      return Promise.resolve(fetchSample.result);
+    },
+  };
+  return { m, asked, fetched };
+}
+
+Deno.test("check: loosens when too few come back, at most three searches and two fetches", async () => {
+  const item = parse(MACE), ap = appraise(item, table, pools, bases)!, cls = table["weapon.onemace"];
+  const best = bestRolls(item, table, poolFor(item, pools, bases));
+  // 1 found: jump two steps; 5 found: one more; then stop at three searches.
+  const { m, asked, fetched } = market([1, 5, 40]);
+  const r = await check(item, ap, cls, best, m, "Conquerors of Wraeclast", rates, at);
+  eq(asked.length, 3);
+  eq(r.searches!.map((s) => s.step), [0, 2, 3]);
+  eq([r.step, r.total, r.state], [3, 40, "done"]);
+  eq(fetched.map((f) => f.length), [10, 10]);
+  ok(r.notes.some((n) => /thin/.test(n)), "a thin market is said");
+  ok(r.link!.startsWith("https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast?q="), r.link!);
+  // The fixture's maces ask 1 ex each; this one is better, but two T1 mods with room for more make a crafting base, so its floor holds.
+  eq([r.band, r.ex, r.confidence], ["list", 20, "Low"]);
+
+  // Enough at the first step: one search, and only as many fetches as needed.
+  const one = market([8]);
+  const r1 = await check(item, ap, cls, best, one.m, "Standard", rates, at);
+  eq([one.asked.length, one.fetched.length, r1.step], [1, 1, 0]);
+});
+
+Deno.test("check: near the rate limit it gives the link instead of searching", async () => {
+  const item = parse(MACE), ap = appraise(item, table, pools, bases)!;
+  const { m, asked } = market([50], { searches: 2, fetches: 50, wait: 200 });
+  const r = await check(item, ap, table["weapon.onemace"], new Map(), m, "Standard", rates, at);
+  eq([r.state, asked.length, r.wait], ["busy", 0, 200]);
+  ok(!!r.link, "the trade link is offered");
+});
+
+Deno.test("Pacer: counts each limit window, and believes the server's count", () => {
+  let t = 0;
+  const p = new Pacer("5:10:60,30:300:1800", () => t);
+  eq(p.room(), 5);
+  for (let i = 0; i < 5; i++) p.sent();
+  eq(p.room(), 0);
+  eq(p.waitMs(), 10_000);
+  t = 11_000;
+  eq(p.room(), 5);
+  // Searches made in the browser count too: the server says 28 of 30.
+  p.learn(new Headers({ "x-rate-limit-rules": "Ip", "x-rate-limit-ip": "5:10:60,30:300:1800", "x-rate-limit-ip-state": "1:10:0,28:300:0" }));
+  eq(p.room(), 2);
+  t = 400_000;
+  eq(p.room(), 5);
+});
+
+Deno.test("Seller: one check per item for the session; one for you waits for a second copy", async () => {
+  const item = parse(MACE), { m, asked } = market([40, 40, 40, 40]);
+  let changes = 0;
+  const seller = new Seller({ ...m, league: () => Promise.resolve("Standard") }, table, pools, bases, null, () => changes++);
+  const ctx = { forYou: false, league: "Standard", ...rates };
+  await seller.consider("a", item, ctx);
+  await seller.consider("a", item, ctx); // copied again: no new search
+  eq([asked.length, seller.peek("a")?.state], [1, "done"]);
+  // Something for you that doesn't look valuable isn't searched until it's copied again.
+  const ring = parse(RING);
+  await seller.consider("b", ring, { ...ctx, forYou: true });
+  eq([asked.length, seller.peek("b")?.state], [1, "skipped"]);
+  await seller.consider("b", ring, { ...ctx, forYou: true });
+  eq([asked.length, seller.peek("b")?.state], [2, "done"]);
+  ok(changes >= 4, "the page hears of each change");
+  eq(seller.appraise({ ...item, mirrored: true }), null);
+});
+
+const live = load("tests/fixtures/trade2_mace_live.json");
+/** Plays back the live answers for the MACE check of 2026-12-21. */
+function replay() {
+  let i = 0, j = 0;
+  const m: Market = {
+    room: () => ({ searches: 30, fetches: 50, wait: 0 }),
+    search: () => Promise.resolve(live.searches[i++].answer),
+    fetch: () => Promise.resolve(live.fetches[j++] ?? []),
+  };
+  return m;
+}
+
+Deno.test("regression: the live Crown Mace check isn't inflated (was 48.8 div from asks of 4 to 60)", async () => {
+  const item = parse(MACE), ap = appraise(item, table, pools, bases)!;
+  const div = live.div, toEx = (c: string) => ({ exalted: 1, divine: div, chaos: live.chaos })[c] ?? null;
+  const r = await check(item, ap, table["weapon.onemace"], bestRolls(item, table, poolFor(item, pools, bases)), replay(), "L", { div, toEx }, live.at);
+  // 1 found at the precise search, so it loosened to step 2 and found 15.
+  eq([r.searches!.map((s) => [s.step, s.total]), r.step], [[[0, 1], [2, 15]], 2]);
+  const asks = r.rows!.map((x) => x.ex / div);
+  eq(Math.round(Math.min(...asks)), 4);
+  // List near the cheapest close match: at most twice it, and under the cheapest one as good (12 div).
+  ok(r.ex! / div <= 8 + 1e-9 && r.ex! / div >= 4, `list at ${r.ex! / div} div`);
+  ok(r.low! / div <= 4 + 1e-9, `low ${r.low! / div}`);
+  ok(r.high! / div < 40, `high ${r.high! / div}`);
+  eq(r.band, "divine");
+  ok(r.confidence !== "High", "a loosened, wide market isn't High confidence");
+  // The +3/+4 melee-level maces at 696 and 1500 div are a different item: shown, not counted.
+  ok(r.rows!.filter((x) => x.ex / div > 600).every((x) => x.dropped === "much better than yours"), "far better ones left out");
+  // Nothing is adjusted above its ask once the search was loosened.
+  ok(r.rows!.every((x) => x.adjusted <= x.ex + 1e-9), "loosening never lifts a listing's price");
+});
+
+Deno.test("estimate never sits far above the cheapest close listing, whatever the scores", () => {
+  // A cheap listing, then a run of dear ones: the dear ones can't drag the price up.
+  const ls = [4, 30, 40, 50, 60, 70, 80, 90].map((p, i) => fake(p, `s${i}`));
+  for (const [item, each] of [[2, 0.2], [2, 2], [10, 1], [1, 10]] as const) {
+    const e = estimate(ls, item, () => each, at)!;
+    const cheapest = Math.min(...e.rows.filter((r) => r.close).map((r) => r.adjusted));
+    ok(e.ex <= 2 * cheapest + 1e-9 && e.low <= e.ex && e.ex <= e.high, `${item}/${each}: ${e.ex} vs ${cheapest}`);
+  }
+});
+
+Deno.test("band edges: 5 ex and a divine", () => {
+  eq([band(4.99, 300), band(5, 300), band(299.9, 300), band(300, 300)], ["quiet", "list", "list", "divine"]);
+  // No divine rate: never says divine.
+  eq(band(5000, null), "list");
+});
+
+Deno.test("Seller: two quick copies of one item search once; checks of two items never overlap", async () => {
+  const item = parse(MACE), { m, asked } = market([40, 40, 40]);
+  let busy = 0, most = 0;
+  const slow: Market = {
+    ...m,
+    search: async (l, b) => {
+      most = Math.max(most, ++busy);
+      await new Promise((r) => setTimeout(r, 5));
+      busy--;
+      return m.search(l, b);
+    },
+  };
+  const seller = new Seller({ ...slow, league: () => new Promise((r) => setTimeout(() => r("Standard"), 5)) }, table, pools, bases, null, () => {});
+  const ctx = { forYou: false, league: "Standard", ...rates };
+  await Promise.all([seller.consider("a", item, ctx), seller.consider("a", item, ctx), seller.consider("b", item, ctx)]);
+  eq([asked.length, most], [2, 1]);
+});
+
+Deno.test("Pacer: every rule in the answer counts", () => {
+  const p = new Pacer("5:10:60", () => 0);
+  p.learn(new Headers({
+    "x-rate-limit-rules": "Ip,Client",
+    "x-rate-limit-ip": "5:10:60,30:300:1800",
+    "x-rate-limit-ip-state": "1:10:0,3:300:0",
+    "x-rate-limit-client": "8:10:60",
+    "x-rate-limit-client-state": "7:10:0",
+  }));
+  eq(p.room(), 1);
+});
+
+Deno.test("check: the trade site down or refusing gives the link, not a crash", async () => {
+  const item = parse(MACE), ap = appraise(item, table, pools, bases)!;
+  for (const message of ["HTTP 429, backing off", "HTTP 503, backing off", "The trade site didn't answer"]) {
+    const down: Market = { room: () => ({ searches: 30, fetches: 50, wait: 0 }), search: () => Promise.reject(new Error(message)), fetch: () => Promise.resolve([]) };
+    const r = await check(item, ap, table["weapon.onemace"], new Map(), down, "Standard", rates, at);
+    eq([r.state, r.message, r.searches!.length], ["error", message, 1]);
+    ok(r.link!.includes("/trade2/search/poe2/Standard?q="), "the link is offered");
+  }
+  // Searched fine, but the fetch failed.
+  const { m } = market([12]);
+  const r = await check(item, ap, table["weapon.onemace"], new Map(), { ...m, fetch: () => Promise.reject(new Error("HTTP 429, backing off")) }, "Standard", rates, at);
+  eq([r.state, !!r.link], ["error", true]);
+});
