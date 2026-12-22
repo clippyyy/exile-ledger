@@ -345,6 +345,10 @@ function sellBlock(entry, c) {
     return el("div", { class: "sell" }, el("p", {}, `Couldn't check the trade site (${s.message}).`), el("div", { class: "row" }, link("Search the trade site")));
   }
   const shown = c.head === sellHead(s);
+  if (s.unread) {
+    return el("div", { class: "sell" }, el("p", {}, `No price: I don't know the mod "${s.unread.join('", "')}", and it could be what sells it. Add it to the search yourself.`),
+      el("div", { class: "row" }, link("Search the trade site")));
+  }
   if (!s.n || s.ex === undefined) {
     return el("div", { class: "sell" }, el("p", {}, "No price: nothing like it is listed."), el("div", { class: "row" }, link("See the search")));
   }

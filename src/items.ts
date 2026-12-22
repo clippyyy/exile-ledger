@@ -51,6 +51,8 @@ export interface Item {
   mirrored?: true;
   identified: boolean;
   mods: Mod[];
+  /** prefixes and suffixes missing from data/stats.json, as text */
+  unread?: string[];
 }
 
 export type Variant = {
@@ -252,7 +254,7 @@ export function parseItem(raw: string, stats: StatTable, equipment: string[]): I
   const kind = singular(itemClass);
   const [category, group] = Object.hasOwn(CLASSES, itemClass) ? CLASSES[itemClass] : [null, ""];
 
-  const mods: Mod[] = [];
+  const mods: Mod[] = [], unread: string[] = [];
   let groups = 0;
   if (category && identified && ["Normal", "Magic", "Rare", "Unique"].includes(rarity)) {
     for (const lines of sections.slice(1)) {
@@ -291,7 +293,11 @@ export function parseItem(raw: string, stats: StatTable, equipment: string[]): I
             i++;
           }
         }
-        if (!found) continue;
+        if (!found) {
+          // Under a "{ Suffix Modifier ... }" line it is a mod, so say it wasn't read; "(...)" is a reminder.
+          if (head.affix && !lines[i].startsWith("(")) unread.push(text.slice(0, 200));
+          continue;
+        }
         const t = one.type ?? type;
         const ids = found.variant.ids[t] ?? found.variant.ids.explicit;
         if (ids) {
@@ -322,6 +328,7 @@ export function parseItem(raw: string, stats: StatTable, equipment: string[]): I
     ...(all.includes("Mirrored") ? { mirrored: true as const } : {}),
     identified,
     mods,
+    ...(unread.length ? { unread } : {}),
     ...(category ? { props: readProps(all) } : {}),
   };
 }

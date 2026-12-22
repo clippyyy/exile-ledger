@@ -531,6 +531,8 @@ export interface SellResult {
   /** seconds until the trade site's limits allow another check */
   wait?: number;
   message?: string;
+  /** mods the app doesn't know, so it gives no price */
+  unread?: string[];
 }
 
 /** Searches kept back for promising items, and for your own searches in the browser. */
@@ -548,6 +550,10 @@ export async function check(
   now = Date.now(),
 ): Promise<SellResult> {
   const base = { at: now, grade: ap.grade, why: ap.why, notes: [] as string[] };
+  // A mod missing from data/stats.json can be the one that sells it: no price beats a wrong one.
+  if (item.unread?.length) {
+    return { ...base, state: "done", n: 0, confidence: "Low", unread: item.unread, link: searchLink(league, buildQuery(item, ap, 0)) };
+  }
   const keep = ap.grade ? RESERVE : RESERVE_TRASH;
   const room = market.room(keep);
   let plan = Math.min(3, room.searches);

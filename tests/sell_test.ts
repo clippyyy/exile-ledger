@@ -404,3 +404,39 @@ Deno.test("check: the trade site down or refusing gives the link, not a crash", 
   const r = await check(item, ap, table["weapon.onemace"], new Map(), { ...m, fetch: () => Promise.reject(new Error("HTTP 429, backing off")) }, "Standard", rates, at);
   eq([r.state, !!r.link], ["error", true]);
 });
+
+const ROSARY = (level: string) => `Item Class: Amulets
+Rarity: Rare
+Oblivion Rosary
+Bloodstone Amulet
+--------
+Requires: Level 32
+--------
+Item Level: 67
+--------
+{ Implicit Modifier — Life }
++31(30-40) to maximum Life
+--------
+{ Prefix Modifier "Hale" (Tier: 3) — Life }
+3(3-4)% increased maximum Life
+{ Suffix Modifier "of Snares" (Tier: 2) }
+${level}
+{ Suffix Modifier "of Expertise" (Tier: 4) — Caster, Speed }
+16(15-16)% increased Cast Speed
+`;
+
+Deno.test("+2 levels on an amulet set its price, traps included", async () => {
+  const item = parse(ROSARY("+2 to Level of all Trap Skills")), ap = appraise(item, table, pools, bases)!;
+  eq([ap.grade, item.unread], [1, undefined]);
+  const { m, asked } = market([40]);
+  await check(item, ap, table["accessory.amulet"], new Map(), m, "Standard", rates, at);
+  // deno-lint-ignore no-explicit-any
+  eq((asked[0] as any).query.stats[0].filters, [{ id: "explicit.stat_239953100", value: { min: 1.8 } }]);
+});
+
+Deno.test("a mod the app doesn't know gives no price, and no search", async () => {
+  const item = parse(ROSARY("+2 to Level of all Brand New Skills")), ap = appraise(item, table, pools, bases)!;
+  const { m, asked } = market([40]);
+  const r = await check(item, ap, table["accessory.amulet"], new Map(), m, "Standard", rates, at);
+  eq([r.unread, r.ex, r.n, asked.length], [["+2 to Level of all Brand New Skills"], undefined, 0, 0]);
+});

@@ -3422,7 +3422,7 @@
    {
     "stat": "# to Level of all Spell Skills",
     "key": "stat_124131830",
-    "min_tier": 1,
+    "min_tier": 2,
     "weight": 3.5,
     "top": "+3 (ilvl 75)",
     "note": "+2 ~5ex, +3 ~1div"
@@ -3430,21 +3430,28 @@
    {
     "stat": "# to Level of all Minion Skills",
     "key": "stat_2162097452",
-    "min_tier": 1,
+    "min_tier": 2,
     "weight": 3.5,
     "top": "+3"
    },
    {
     "stat": "# to Level of all Melee Skills",
     "key": "stat_9187492",
-    "min_tier": 1,
+    "min_tier": 2,
     "weight": 3.5,
     "top": "+3"
    },
    {
     "stat": "# to Level of all Projectile Skills",
     "key": "stat_1202301673",
-    "min_tier": 1,
+    "min_tier": 2,
+    "weight": 3.5,
+    "top": "+3"
+   },
+   {
+    "stat": "# to Level of all Trap Skills",
+    "key": "stat_239953100",
+    "min_tier": 2,
     "weight": 3.5,
     "top": "+3"
    },
