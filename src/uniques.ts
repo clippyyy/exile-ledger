@@ -25,9 +25,22 @@ export interface UniqueLine {
   value: number;
   unit: string;
   listings: number;
+  /** the middle of the last week's prices, in `unit`; null without enough days */
+  usual: number | null;
   corrupted: boolean;
   icon: string;
 }
+
+/** poe.ninja gives a week as percent changes since its first day; turn that into its middle price. */
+function usual(value: number, change: unknown): number | null {
+  const days = (Array.isArray(change) ? change : []).filter((x) => typeof x === "number" && x > -100).map((x) => 1 + x / 100);
+  if (days.length < 4) return null;
+  const s = [...days].sort((a, b) => a - b), n = s.length;
+  return value / days[n - 1] * (n % 2 ? s[n >> 1] : (s[n / 2 - 1] + s[n / 2]) / 2);
+}
+/** A price this far from the week's middle is a jump, not a trend to trust. */
+const JUMP = 1.75;
+export const jumped = (now: number, usual: number | null) => usual !== null && usual > 0 && (now / usual >= JUMP || usual / now >= JUMP);
 
 // deno-lint-ignore no-explicit-any
 export function parseUniques(raw: any): UniqueLine[] {
@@ -41,6 +54,7 @@ export function parseUniques(raw: any): UniqueLine[] {
     value: Number(l.primaryValue),
     unit,
     listings: Number(l.listingCount) || 0,
+    usual: usual(Number(l.primaryValue), l.sparkLine?.data),
     corrupted: !!l.corrupted,
     icon: String(l.icon ?? "").startsWith("https://web.poecdn.com/") ? l.icon : "",
   }));

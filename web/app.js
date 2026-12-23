@@ -202,7 +202,7 @@ function priceBlock(entry) {
       ? `Average of ${price.volume.toLocaleString()} traded in the last ${price.hours} hours${spread}`
       : price.ex === null
       ? `Range of average asking prices, from ${plural(price.volume, "listing")}`
-      : `Average asking price from ${plural(price.volume, "listing")}${spread}`));
+      : `${price.checked ? "Asking price of" : "Average asking price from"} ${plural(price.volume, "listing")}${price.checked ? " like it on the trade site" : ""}${spread}`));
   }
   if (price.staleSince) {
     const h = Math.max(1, Math.round((Date.now() - price.staleSince) / 3600e3));
@@ -352,6 +352,13 @@ function sellBlock(entry, c) {
   if (!s.n || s.ex === undefined) {
     return el("div", { class: "sell" }, el("p", {}, "No price: nothing like it is listed."), el("div", { class: "row" }, link("See the search")));
   }
+  if (s.unique) {
+    const { ninja, usual } = entry.price;
+    return el("div", { class: "sell" },
+      ninja > 0 && el("p", {}, `poe.ninja says ${sellAmount(s, ninja)} for any copy${usual ? `, but it was about ${sellAmount(s, usual)} for most of the week` : ""}. This is from real listings.`),
+      el("p", { class: "facts" }, sellFacts(s)),
+      el("div", { class: "row" }, link("See the listings", c.main === "sell" || c.main === "trade")));
+  }
   return el("div", { class: `sell ${s.band}` },
     !shown && el("p", { class: s.band === "quiet" ? "" : "head" }, s.band === "quiet" ? `Not worth listing, about ${sellAmount(s)}.` : sellHead(s)),
     el("p", { class: "facts" }, sellFacts(s)),
@@ -362,7 +369,7 @@ function sellDetails(s) {
   if (!s) return [];
   if (s.state === "skipped") return [el("p", {}, "It looks like it's for you, so the trade site wasn't searched. Copy it again to check its price.")];
   const out = [];
-  if (s.why?.length) out.push(el("p", {}, `What sets its price: ${s.why.join("; ")}.`));
+  if (s.why?.length) out.push(el("p", {}, `${s.unique ? "Checked because" : "What sets its price:"} ${s.why.join("; ")}.`));
   for (const n of s.notes ?? []) out.push(el("p", {}, n));
   if (s.stepText && s.total !== undefined) out.push(el("p", {}, `Found with ${s.stepText}: ${plural(s.total, "listing")} in all, cheapest first.`));
   if (s.rows?.length) {
@@ -406,7 +413,7 @@ function decide(entry) {
   if (s?.state === "done" && s.n > 0 && s.band !== "quiet") {
     return answer(sellHead(s), s.band === "divine" ? "Listings like it ask a divine or more." : than ?? "", s.band === "divine" ? "divine" : "gold", "sell");
   }
-  if (s?.state === "done" && s.n > 0 && !v) return answer(sellHead(s), `About ${sellAmount(s)}.`);
+  if (s?.state === "done" && s.n > 0 && !v && !s.unique) return answer(sellHead(s), `About ${sellAmount(s)}.`);
   // Your own "sells for" setting decides what's worth selling.
   if (price.kind === "listing" && price.ex >= (state.filter?.sell ?? 1)) return answer("Sell it", than ?? "", "gold", "trade");
   if (v?.craft?.call === "worth") return answer("Craft on it", craftText(v, part), "gold");
@@ -437,6 +444,8 @@ function hero(entry) {
   // Only what you need before putting it on stays in view. The rest folds away.
   const on = v && ["up", "first", "unidentified"].includes(v.is), blocked = v && v.is !== "up" && blockedText(v);
   const warn = on ? [blocked, ...v.notes].filter(Boolean) : [];
+  if (item.unread?.length && !entry.sell?.unread) warn.push(`I couldn't read "${item.unread.join('", "')}", so it isn't counted here.`);
+  if (price.usual && !price.checked) warn.push(`This price is jumping: it was about ${digits(price.usual)}\u00a0ex for most of the week. Check the trade site before you list it.`);
   const rest = [c.also, ...on || !v ? [] : [blocked, ...v.notes], suits].filter(Boolean).map((n) => el("p", {}, n));
   rest.push(...sellMore);
   $("call").classList.toggle("divine", c.tone === "divine");
@@ -445,7 +454,7 @@ function hero(entry) {
     el("h2", { class: c.tone }, c.head),
     c.why && el("p", { class: "why" }, c.why),
     sell,
-    cost && cost !== c.head && el("p", { class: "why" }, price.ex > 0 ? "Sells for " : "Could sell for ", el("b", {}, item.identified ? cost.replace(/ each$/, "") : cost), price.maybe && `. It could be ${price.maybe.join(" or ")}`, "."),
+    cost && cost !== c.head && !(price.checked && c.head === sellHead(entry.sell)) && el("p", { class: "why" }, price.ex > 0 ? "Sells for " : "Could sell for ", el("b", {}, item.identified ? cost.replace(/ each$/, "") : cost), price.maybe && `. It could be ${price.maybe.join(" or ")}`, "."),
     price.thin && el("p", { class: "thin" }, `Very few ${price.kind === "listing" ? "listings" : "sales"} to go on, so treat the price as a rough guess.`),
     v && !v.worn && diff(v),
     warn.map((n) => el("p", { class: "thin" }, n)),

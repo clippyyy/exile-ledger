@@ -113,7 +113,8 @@ const NUMBER = /[+-]?\d+(?:\.\d+)?/g;
 
 type Range = [number, number] | null;
 function cleanLine(raw: string): { text: string; type: string | null; ranges: Range[] } {
-  let text = raw.trim().replace(/ — Unscalable Value$/, "");
+  // Negative numbers can come with a real minus sign.
+  let text = raw.trim().replace(/ — Unscalable Value$/, "").replace(/−(?=\d)/g, "-");
   let type: string | null = null;
   // Plain copies mark some mods with a trailing "(rune)" and similar.
   for (let m; (m = text.match(/ \(([a-z]+)\)$/));) {
@@ -124,14 +125,14 @@ function cleanLine(raw: string): { text: string; type: string | null; ranges: Ra
   // Detailed copies show the roll range: "27(20-30)% increased ...". Keep one
   // range for each number left in the text, in order.
   const ranges: Range[] = [];
-  for (const m of text.matchAll(/[+-]?\d+(?:\.\d+)?(?:\((-?[\d.]+)(?:-(-?[\d.]+))?\))?/g)) {
+  for (const m of text.matchAll(/[+-]?\d+(?:\.\d+)?(?:\(([+-]?[\d.]+)(?:-([+-]?[\d.]+))?\))?/g)) {
     if (m[1] === undefined) ranges.push(null);
     else {
       const a = Number(m[1]), b = Number(m[2] ?? m[1]);
       ranges.push([Math.min(a, b), Math.max(a, b)]);
     }
   }
-  text = text.replace(/(\d)\(-?[\d.]+(?:--?[\d.]+)?\)/g, "$1");
+  text = text.replace(/(\d)\([+-]?[\d.]+(?:-[+-]?[\d.]+)?\)/g, "$1");
   return { text, type, ranges };
 }
 
@@ -260,7 +261,7 @@ export function parseItem(raw: string, stats: StatTable, equipment: string[]): I
     for (const lines of sections.slice(1)) {
       if (NOT_MODS.test(lines[0] ?? "")) continue;
       let type = "explicit";
-      let head: Pick<Mod, "affix" | "tier" | "group"> = {};
+      let head: Pick<Mod, "affix" | "tier" | "group"> = {}, uniqueMod = false;
       for (let i = 0; i < lines.length && mods.length < 30; i++) {
         const header = lines[i].match(/^\{ (.*) \}$/);
         if (header) {
@@ -268,6 +269,7 @@ export function parseItem(raw: string, stats: StatTable, equipment: string[]): I
           const h = header[1].replace(/"[^"]*"/g, "").toLowerCase();
           // "{ Prefix Modifier "Shocking" (Tier: 4) — Damage, ... }"
           const kindOf = h.split("—")[0];
+          uniqueMod = /\bunique modifier\b/.test(kindOf);
           const tier = Number(h.match(/\(tier: (\d+)\)/)?.[1]) || undefined;
           head = {
             ...(/\bprefix\b/.test(kindOf) ? { affix: "prefix" as const } : /\bsuffix\b/.test(kindOf) ? { affix: "suffix" as const } : {}),
@@ -295,7 +297,7 @@ export function parseItem(raw: string, stats: StatTable, equipment: string[]): I
         }
         if (!found) {
           // Under a "{ Suffix Modifier ... }" line it is a mod, so say it wasn't read; "(...)" is a reminder.
-          if (head.affix && !lines[i].startsWith("(")) unread.push(text.slice(0, 200));
+          if ((head.affix || uniqueMod) && !lines[i].startsWith("(")) unread.push(text.slice(0, 200));
           continue;
         }
         const t = one.type ?? type;

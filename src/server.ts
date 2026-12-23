@@ -12,7 +12,7 @@ import { Filter } from "./filter.ts";
 import { follow } from "./gamelog.ts";
 import { sleep } from "./util.ts";
 import { Trade } from "./trade2.ts";
-import { Seller } from "./sell.ts";
+import { Seller, uniqueDoubts } from "./sell.ts";
 import { matchBuild } from "./build.ts";
 
 // The game's log and documents folder are optional: without them you set your
@@ -104,7 +104,14 @@ function view() {
   return {
     ...v,
     entries: // Crafting odds take some work, so only the newest items get them.
-    v.entries.map((e, i) => ({ ...e, verdict: gear.judge(e.item, build, stage, i < 20 ? costs : undefined), sell: seller.peek(e.id) })),
+    v.entries.map((e, i) => {
+      const sell = seller.peek(e.id);
+      // Real listings of a unique like this one beat poe.ninja's price for any copy.
+      const price = sell?.unique && sell.state === "done" && sell.ex
+        ? { ...e.price, kind: "listing", ex: sell.ex, low: sell.low, high: sell.high, volume: sell.n, thin: (sell.n ?? 0) < 3, checked: true, ninja: (e.price as { ex?: number }).ex ?? null }
+        : e.price;
+      return { ...e, price, verdict: gear.judge(e.item, build, stage, i < 20 ? costs : undefined), sell };
+    }),
     gear: gear.view(build, stage),
     filter: filter.view(),
   };
@@ -265,8 +272,15 @@ async function handle(r: Request): Promise<Response> {
     const id = await ledger.add(item);
     gear.refresh(item);
     push();
-    ledger.ensure(item).then((changed) => changed && push());
-    if (seller.appraise(item)) {
+    const loaded = ledger.ensure(item).then((changed) => changed && push());
+    if (item.rarity === "Unique") {
+      // poe.ninja has one price for every roll, and it can jump: look at real listings when that could mislead.
+      loaded.then(() => {
+        const v = gear.judge(item, ledger.build, stageNow()), build = ledger.build;
+        const forYou = !!(v?.worn || v?.is === "up" || (build && matchBuild(item, build, ledger.stage)));
+        return seller.considerUnique(id, item, uniqueDoubts(item, ledger.priceOf(item)), { forYou, league: ledger.league, ...ledger.rates() });
+      }).catch((e) => console.error("Price check failed:", e.message));
+    } else if (seller.appraise(item)) {
       // Searched only for one you won't use, unless it looks valuable. Copy it again to check anyway.
       const v = gear.judge(item, ledger.build, stageNow()), build = ledger.build;
       const match = build ? matchBuild(item, build, ledger.stage) : null;

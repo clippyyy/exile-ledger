@@ -87,7 +87,7 @@ By default each price is shown in the currency most buyers pay for that item wit
 | Item | Source | Meaning |
 |---|---|---|
 | Currency, uncut gems, runes, omens and so on | GGG's public Currency Exchange feed | Average of completed trades, weighted by volume, from the last 3 hours (up to 24 if trades are scarce). GGG publishes each hour after it ends. |
-| Uniques | poe.ninja | Average asking price by name. It ignores your item's exact rolls. |
+| Uniques | poe.ninja | Average asking price by name, for any rolls. When that could mislead (the rolls vary a lot, the price jumped this week, or there are few listings), the app checks the official trade site for copies like yours when you copy it. |
 | Rares | Official trade site | When you copy one, the app searches for items with the mods that set its price, at their tiers, and reads the cheapest listings: "Not worth listing" under 5 exalted, "Worth listing" from 5, "Divine-tier find" from a divine, with a range, a confidence and the search it used. |
 | Magic items, bases | Official trade site | A link with your item's base and mods filled in. "Base" widens it to every item of that kind. The search runs only when you open it. |
 
@@ -98,7 +98,7 @@ By default each price is shown in the currency most buyers pay for that item wit
 - The page is served on 127.0.0.1 only, so other devices can't reach it.
 - Other websites can't use it. Programs need a secret kept in your data folder, so only programs running as your own user could get it.
 - Browsers share cookies between everything on 127.0.0.1, so another local web app you open could receive this page's login. It would only give access to your ledger, and it changes every time Exile Ledger starts.
-- The server runs under Deno's permission system. It can read its own folder, write its data folder, and reach `web.poecdn.com` and `poe.ninja`. On Linux it can also use the few game files below. It can't start programs or read your other files.
+- The server runs under Deno's permission system. It can read its own folder, write its data folder, and reach `web.poecdn.com`, `poe.ninja` and `www.pathofexile.com`. On Linux it can also use the few game files below. It can't start programs or read your other files.
 - On Linux it reads the game's log, for your level and area. The log also contains chat: every other line is dropped as it is read, and nothing from it is kept.
 - If you ask for a loot filter, it also reads the filter you chose and the game's settings file, which names it. It uses nothing else from that file. The only file it writes there is `ExileLedger.filter`.
 - It never asks for a Path of Exile login, cookie or session ID.
@@ -109,7 +109,7 @@ By default each price is shown in the currency most buyers pay for that item wit
 
 - The app asks `web.poecdn.com` for hourly currency trades and `poe.ninja` for unique prices. poe.ninja sees the league and the type of unique, not your item. With a loot filter, every type is loaded, not only those you've copied.
 - Your browser loads item pictures from `web.poecdn.com`.
-- When you copy a rare you won't use (or one that looks valuable), the app searches pathofexile.com's trade site for items like it, to tell you whether it's worth selling: at most 3 searches and 2 fetches per copy, never on a timer, and it stops short of the site's rate limits. It sends the search and the app's name, with no login or cookie. This uses the trade site the way Exiled Exchange 2 and Sidekick do, which GGG's terms don't officially allow. Each check is logged in `price-checks.jsonl` in the data folder.
+- When you copy a rare you won't use (or one that looks valuable), or a unique whose poe.ninja price could mislead, the app searches pathofexile.com's trade site for items like it, to tell you what it could sell for: at most 3 searches and 2 fetches per copy, never on a timer, and it stops short of the site's rate limits. It sends the search and the app's name, with no login or cookie. This uses the trade site the way Exiled Exchange 2 and Sidekick do, which GGG's terms don't officially allow. Each check is logged in `price-checks.jsonl` in the data folder.
 - Opening a trade link sends that item's details to pathofexile.com.
 
 These sites see your IP address, as with any website. Your ledger, build and gear are never uploaded, and there is no tracking.

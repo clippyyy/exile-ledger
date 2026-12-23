@@ -1,7 +1,7 @@
 import { parseItem } from "../src/items.ts";
 import { buildPrices, CHAOS, DIVINE, EXALTED } from "../src/exchange.ts";
 import { matchBuild, readBuild } from "../src/build.ts";
-import { parseUniques } from "../src/uniques.ts";
+import { jumped, parseUniques } from "../src/uniques.ts";
 // @ts-types="./trade.d.ts"
 import { targetUrl, tradeUrl } from "../web/trade.js";
 
@@ -408,4 +408,17 @@ Deno.test("a budget counts every currency, not only items priced in exalted", ()
     JSON.parse(new URL(targetUrl({ category: "accessory.amulet", level: 66, mods: [] }, "Standard", budget)).searchParams.get("q")!).query.filters.trade_filters;
   eq(price(40), { filters: { price: { max: 40 } } });
   eq(price(), undefined);
+});
+
+Deno.test("poe.ninja: a price that jumped is told from the week's usual one", () => {
+  const line = (data: unknown) => parseUniques({ core: { primary: "exalted" }, lines: [{ name: "A", baseType: "B", primaryValue: 11, sparkLine: { data } }] })[0];
+  const l = line([0, 19.51, -24.18, -22.65, -49.43, 104.4, 177.6]);
+  eq([Math.round(l.usual! * 10) / 10, jumped(11, l.usual)], [4, true]);
+  eq(jumped(11, line([0, 2, 5, 3, 6, 8, 10]).usual), false);
+  eq([line([0, 50]).usual, line(undefined).usual, line([null, 0, null, 5]).usual], [null, null, null]);
+});
+
+Deno.test("a line of a unique the app can't read is reported", () => {
+  const i = parse("Item Class: Rings\nRarity: Unique\nX\nGold Ring\n--------\nItem Level: 73\n--------\n{ Unique Modifier }\n+5(1-9) to Something Unheard Of\n--------\nFlavour text.\n");
+  eq(i.unread, ["+5 to Something Unheard Of"]);
 });

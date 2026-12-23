@@ -1,6 +1,6 @@
 // The running list, and the prices attached to it.
 import { CHAOS, type Core, DIVINE, EXALTED, Exchange, type ExchangePrice } from "./exchange.ts";
-import { type UniqueLine, Uniques } from "./uniques.ts";
+import { jumped, type UniqueLine, Uniques } from "./uniques.ts";
 import type { Item } from "./items.ts";
 import { type Build, matchBuild } from "./build.ts";
 import { readSaved, sha256, writeJson } from "./util.ts";
@@ -277,6 +277,10 @@ export class Ledger {
         high: vals[vals.length - 1],
         volume: listings,
         thin: listings < 5,
+        // A jump since the week's usual price, for the one line this item can be.
+        ...(item.identified && lines.length === 1 && jumped(lines[0].value, lines[0].usual)
+          ? { usual: ex * lines[0].usual! / lines[0].value }
+          : {}),
         // Still showing the last good answer: say how old it is.
         ...(got.error ? { staleSince: got.good } : {}),
         icon: lines[0].icon,
@@ -286,6 +290,12 @@ export class Ledger {
     }
     if (item.category) return { kind: "trade", icon: "" };
     return { kind: "none", icon: "", note: "No price source for this item" };
+  }
+
+  /** This item's price as the page shows it, once its prices are loaded. */
+  priceOf(item: Item) {
+    const league = this.league;
+    return league ? this.#price(item, league, this.exchange.prices(league)) : null;
   }
 
   view() {

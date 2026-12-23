@@ -531,6 +531,8 @@ export interface SellResult {
   /** seconds until the trade site's limits allow another check */
   wait?: number;
   message?: string;
+  /** a unique, checked because poe.ninja's one price for every roll could mislead */
+  unique?: true;
   /** mods the app doesn't know, so it gives no price */
   unread?: string[];
 }
@@ -634,6 +636,118 @@ export async function check(
   };
 }
 
+// --- uniques: does poe.ninja's one price fit this one? ------------------------------
+
+const RARITY_KEY = "stat_3917489142";
+/** Mods that roll within a range, best roll first, with a floor a little under yours. Your worst
+ *  rolls set no floor: every other copy is at least that good. */
+export function uniqueRolls(item: Item) {
+  return item.mods.flatMap((m) => {
+    if (m.value === null || !m.range || ["rune", "enchant"].includes(m.type)) return [];
+    const [a, b] = m.range, width = b - a, key = modKey(m.ids);
+    // "reduced" mods can be good or bad to have, so only the ones known to be bad are compared.
+    if (width <= 0 || (m.low && key !== RARITY_KEY && !RES_KEYS.includes(key))) return [];
+    return [{ mod: m, at: (m.value - a) / width, wide: width / Math.max(Math.abs(a), Math.abs(b)), min: Math.floor((m.value - width * 0.15) * 10) / 10 }];
+  }).sort((x, y) => y.at - x.at);
+}
+
+/** Why poe.ninja's price may not fit this unique, or nothing if it should. */
+export function uniqueDoubts(item: Item, price: { ex?: number | null; thin?: boolean; usual?: number } | null): string[] {
+  if (item.rarity !== "Unique" || !item.identified || item.mirrored || !item.category) return [];
+  const why: string[] = [], ex = price?.ex ?? null;
+  if (ex === null) why.push("poe.ninja has no price for it");
+  if (price?.usual) why.push("poe.ninja's price jumped this week");
+  if (price?.thin) why.push("poe.ninja has very few listings");
+  // Not worth a search for the cheapest ones, whose rolls rarely matter.
+  if (uniqueRolls(item).some((r) => r.wide >= 0.3) && (ex === null || ex >= 1 || price?.usual)) why.push("its rolls vary a lot, and poe.ninja has one price for all of them");
+  return why;
+}
+
+export function uniqueQuery(item: Item, budget: number) {
+  const stats: unknown[] = [], and: unknown[] = [];
+  for (const r of uniqueRolls(item)) {
+    if (r.at <= 0.15 || r.mod.ids.length > budget) continue;
+    budget -= r.mod.ids.length;
+    const filters = r.mod.ids.map((id) => ({ id, value: { min: r.min } }));
+    if (filters.length === 1) and.push(filters[0]);
+    else stats.push({ type: "count", value: { min: 1 }, filters });
+  }
+  const filtered = stats.length + and.length > 0;
+  if (and.length || !filtered) stats.unshift({ type: "and", filters: and });
+  return {
+    filtered,
+    body: {
+      query: {
+        status: { option: "securable" }, name: item.name, type: item.base, stats,
+        filters: {
+          misc_filters: { filters: { corrupted: { option: String(item.corrupted) } } },
+          trade_filters: { filters: { indexed: { option: "2weeks" }, collapse: { option: "true" } } },
+        },
+      },
+      sort: { price: "asc" },
+    },
+  };
+}
+
+/** Between what any copy asks and what the cheapest one at least as good asks: nobody pays more for
+ *  yours than for a better one. Good rolls put it near the top, bad ones near the bottom. */
+export async function checkUnique(item: Item, why: string[], market: Market, league: string, rates: { div: number | null; toEx: (currency: string) => number | null }, now = Date.now()): Promise<SellResult> {
+  const first = uniqueQuery(item, 5), base = { at: now, grade: 0 as const, why, unique: true as const, notes: [] as string[] };
+  const room = market.room(RESERVE);
+  if (room.searches < 1 || room.fetches < 1) {
+    return { ...base, state: "busy", link: searchLink(league, first.body), wait: Math.max(room.wait, 30), message: "The trade site's search limit is nearly used up" };
+  }
+  const searches: NonNullable<SellResult["searches"]> = [];
+  const look = async (body: unknown, step: number) => {
+    const a = await market.search(league, body);
+    searches.push({ step, total: a.total, complexity: a.complexity });
+    const raw = a.result.length ? await market.fetch(a.result.slice(0, 10), a.id) : [];
+    const { kept, dropped } = clean(raw.map((r) => readListing(r, rates.toEx)).filter((l): l is Listing => l !== null), now);
+    return { total: a.total, kept: kept.sort((x, y) => x.ex - y.ex), dropped, link: searchLink(league, body) };
+  };
+  // The second cheapest: the very cheapest is often gone or a mistake.
+  const ask = (ls: Listing[]) => ls[Math.min(1, ls.length - 1)].ex;
+  let link = searchLink(league, first.body);
+  try {
+    const like = first.filtered
+      ? await look(first.body, 0).catch((e) => {
+        // "Query is too complex": ask again for only the two best rolls.
+        if (!/^HTTP 400/.test((e as Error).message) || market.room(RESERVE).searches < 1) throw e;
+        searches.push({ step: 0, total: 0, error: (e as Error).message });
+        return look(uniqueQuery(item, 2).body, 1);
+      })
+      : null;
+    if (like) link = like.link;
+    const more = market.room(RESERVE), any = !like
+      ? await look(uniqueQuery(item, 0).body, 2)
+      // The first answer still stands if this one fails.
+      : more.searches > 0 && more.fetches > 0
+      ? await look(uniqueQuery(item, 0).body, 2).catch(() => null)
+      : null;
+    const few = !!like && like.kept.length < 3, shown = like && !few ? like : any?.kept.length ? any : like!;
+    link = shown.link;
+    const common = { ...base, link, searches, total: shown.total, stepText: shown === like ? "rolls at least about as good as yours" : "any rolls", step: 0, rate: rates.div };
+    if (!shown.kept.length) return { ...common, state: "done", n: 0, confidence: "Low", notes: ["None is listed for sale right now. Check by hand."] };
+    const top = like?.kept[0]?.ex ?? null, floor = any?.kept.length ? Math.min(ask(any.kept), top ?? Infinity) : null;
+    const rolls = uniqueRolls(item), good = rolls.reduce((t, r) => t + r.at, 0) / (rolls.length || 1);
+    let ex = floor ?? top!, low = any?.kept[0]?.ex ?? top!, high = top ?? any!.kept[Math.min(any!.kept.length - 1, 5)].ex;
+    if (few) base.notes.push(`${like!.kept.length ? "Very few" : "None"} with rolls like yours ${like!.kept.length === 1 ? "is" : "are"} listed, so this is what any copy asks. Yours may be worth more.`);
+    else if (top !== null && floor !== null) {
+      ex = floor + (top - floor) * good;
+      base.notes.push(`Any copy asks about ${r1(floor)} ex. The cheapest at least as good as yours asks ${r1(top)} ex. Your rolls are ${Math.round(good * 100)}% of the way up on average.`);
+    }
+    low = Math.min(low, ex), high = Math.max(high, ex);
+    const row = (l: Listing, dropped?: string) => ({ ex: l.ex, adjusted: l.ex, hours: (now - l.at) / 3600_000, buyout: l.buyout, has: l.lines.map((x) => x.text).join(", "), ...(dropped ? { dropped } : {}) });
+    return {
+      ...common, state: "done", ex: r1(ex), low: r1(low), high: r1(high), band: band(ex, rates.div), n: shown.kept.length,
+      confidence: few || shown.kept.length < 3 ? "Low" : shown.kept.length >= 6 && high <= low * 2 ? "High" : "Medium",
+      rows: [...shown.kept.map((l) => row(l)), ...shown.dropped.map((d) => row(d.listing, d.why))].sort((a, b) => a.ex - b.ex),
+    };
+  } catch (e) {
+    return { ...base, state: "error", link, searches, message: (e as Error).message };
+  }
+}
+
 // --- the checks of this session -----------------------------------------------------
 
 export interface Context {
@@ -680,6 +794,27 @@ export class Seller {
     this.#pending.add(id);
     try {
       await this.#consider(id, item, ap, old, ctx);
+    } finally {
+      this.#pending.delete(id);
+    }
+  }
+
+  /** The same for a unique whose poe.ninja price may not fit it. */
+  async considerUnique(id: string, item: Item, why: string[], ctx: Context): Promise<void> {
+    const old = this.#results.get(id);
+    if (!why.length || old?.state === "checking" || old?.state === "done" || this.#pending.has(id)) return;
+    this.#pending.add(id);
+    try {
+      const league = await this.market.league(ctx.league).catch(() => null) ?? ctx.league;
+      if (!league) return;
+      const start = { at: Date.now(), grade: 0 as const, why, unique: true as const, link: searchLink(league, uniqueQuery(item, 5).body), notes: [] };
+      if (ctx.forYou && old?.state !== "skipped") return this.#set(id, { ...start, state: "skipped" });
+      this.#set(id, { ...start, state: "checking" });
+      const run = this.#queue.then(() => checkUnique(item, why, this.market, league, { div: ctx.div, toEx: ctx.toEx }));
+      this.#queue = run.catch(() => {});
+      const r = await run;
+      this.#set(id, r);
+      if (r.state === "done" || r.searches?.length) await this.#write(item, league, r);
     } finally {
       this.#pending.delete(id);
     }

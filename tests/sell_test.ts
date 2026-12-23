@@ -16,8 +16,7 @@ import {
   score,
   Seller,
   tierFromPool,
-  topRange,
-} from "../src/sell.ts";
+  topRange, checkUnique, uniqueDoubts, uniqueQuery } from "../src/sell.ts";
 import type { Market, SearchAnswer } from "../src/trade2.ts";
 import { Pacer } from "../src/util.ts";
 
@@ -439,4 +438,72 @@ Deno.test("a mod the app doesn't know gives no price, and no search", async () =
   const { m, asked } = market([40]);
   const r = await check(item, ap, table["accessory.amulet"], new Map(), m, "Standard", rates, at);
   eq([r.unread, r.ex, r.n, asked.length], [["+2 to Level of all Brand New Skills"], undefined, 0, 0]);
+});
+
+const VENTOR = `Item Class: Rings
+Rarity: Unique
+Ventor's Gamble
+Gold Ring
+--------
+Requires: Level 64
+--------
+Item Level: 73
+--------
+{ Implicit Modifier }
+15(6-15)% increased Rarity of Items found
+--------
+{ Unique Modifier — Life }
++51(0-80) to maximum Life
+{ Unique Modifier }
++3(0-20) to Spirit
+{ Unique Modifier }
+13(-25-25)% reduced Rarity of Items found
+{ Unique Modifier — Elemental, Fire, Resistance }
+-39(-40-40)% to Fire Resistance
+{ Unique Modifier — Elemental, Cold, Resistance }
+-22(-40-40)% to Cold Resistance
+{ Unique Modifier — Elemental, Lightning, Resistance }
+-4(-40-40)% to Lightning Resistance
+`;
+
+Deno.test("uniques: checked when the rolls vary, the price jumped, or there is none", () => {
+  const i = parse(VENTOR);
+  eq(i.mods.length, 7);
+  eq(uniqueDoubts(i, { ex: 11 }).length, 1);
+  eq(uniqueDoubts(i, { ex: 11, usual: 4 }).length, 2);
+  eq(uniqueDoubts(i, { ex: 0.2 }), []);
+  eq(uniqueDoubts(parse(MACE), { ex: null }), []);
+  // The worst rolls set no floor, bad ones a low one, and the whole search stays in budget.
+  const q = JSON.stringify(uniqueQuery(i, 5).body);
+  ok(!q.includes("stat_3372524247"), "fire at its worst isn't asked for");
+  ok(uniqueQuery(i, 5).body.query.stats.flatMap((x) => (x as { filters: unknown[] }).filters).length <= 5, q);
+});
+
+Deno.test("uniques: priced from copies like it, else from any copy with low confidence", async () => {
+  const i = parse(VENTOR), one = market([20, 20]);
+  const r = await checkUnique(i, ["x"], one.m, "Standard", rates, at);
+  eq([r.state, r.unique, one.asked.length, r.stepText], ["done", true, 2, "rolls at least about as good as yours"]);
+  ok(r.ex! >= r.low! && r.ex! <= r.high!, JSON.stringify([r.low, r.ex, r.high]));
+  const none = market([0, 20]);
+  const n = await checkUnique(i, ["x"], none.m, "Standard", rates, at);
+  eq([none.asked.length, n.n! > 0 && n.confidence, n.stepText], [2, "Low", "any rolls"]);
+  ok(n.notes.some((x) => /may be worth more/.test(x)), n.notes.join());
+  const full = market([20], { searches: 1, fetches: 50, wait: 40 });
+  eq((await checkUnique(i, ["x"], full.m, "Standard", rates, at)).state, "busy");
+});
+
+Deno.test("uniques: a search refused as too complex is asked again with fewer rolls", async () => {
+  const one = market([20, 20, 20]), search = one.m.search;
+  let refused = 0;
+  one.m.search = (l, b) => refused++ ? search(l, b) : Promise.reject(new Error("HTTP 400: Query is too complex."));
+  const r = await checkUnique(parse(VENTOR), ["x"], one.m, "Standard", rates, at);
+  eq([r.state, r.searches!.length], ["done", 3]);
+});
+
+Deno.test("uniques: if the second search fails, the first answer still stands", async () => {
+  const one = market([20]), search = one.m.search;
+  let n = 0;
+  one.m.search = (l, b) => n++ ? Promise.reject(new Error("HTTP 503")) : search(l, b);
+  const r = await checkUnique(parse(VENTOR), ["x"], one.m, "Standard", rates, at);
+  eq([r.state, r.n! > 0, r.ex! > 0], ["done", true, true]);
 });

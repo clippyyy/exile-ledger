@@ -419,3 +419,9 @@ Deno.test("a fire sword with more damage beats a physical one with less", () => 
   g.wear(s("Elemental Damage: 60-100 (fire)"), "weapon", null, null);
   eq(g.judge(s("Physical Damage: 45-75"), null, null)!.is, "down");
 });
+
+Deno.test("negative resistances are read however the game writes them", () => {
+  for (const m of ["-39% to Fire Resistance", "−39% to Fire Resistance", "-39(-40-40)% to Fire Resistance", "-39(-40-+40)% to Fire Resistance", "−39(−40-40)% to Fire Resistance"]) {
+    eq(ring(m).mods.map((x) => [x.text, x.value]), [["-39% to Fire Resistance", -39]]);
+  }
+});
