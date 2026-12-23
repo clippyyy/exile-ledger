@@ -39,7 +39,7 @@ const kind = (slot: SlotName) => slot.replace(/\d$/, "");
 type Stat =
   | "life" | "fire" | "cold" | "lightning" | "chaos" | "str" | "dex" | "int" | "speed" | "phys" | "ele"
   | "haste" | "melee" | "lifePct" | "armour" | "evasion" | "shield" | "mana" | "spirit" | "leech" | "regen" | "rarity"
-  | "accuracy" | "lifeHit" | "lifeKill" | "armourEle";
+  | "accuracy" | "lifeHit" | "lifeKill" | "armourEle" | "manaRegen";
 type Sums = Partial<Record<Stat, number>>;
 const RES = ["fire", "cold", "lightning"] as const;
 const ATTR = ["str", "dex", "int"] as const;
@@ -73,6 +73,7 @@ const MODS: [string, Sums][] = [
   ["#% increased Attack Speed", { haste: 1 }],
   ["# to Level of all Melee Skills", { melee: 1 }],
   ["# to maximum Mana", { mana: 1 }],
+  ["#% increased Mana Regeneration Rate", { manaRegen: 1 }],
   ["# to Spirit", { spirit: 1 }],
   ["Leech #% of Physical Attack Damage as Life", { leech: 1 }],
   ["Leeches #% of Physical Damage as Life", { leech: 1 }],
@@ -101,13 +102,15 @@ const UNIQUE_ONLY = new Set([
 /** Points for one of each. Resistances and added damage depend on the rest of
  *  your character, so they are worked out below. */
 const WORTH: Sums = {
-  life: 1, str: 1.5, dex: 0.3, int: 0.1, speed: 10, mana: 0.2, spirit: 0.8, leech: 4, regen: 3, rarity: 0.5, lifeKill: 0.5,
+  life: 1, str: 1.5, dex: 0.3, int: 0.1, speed: 10, mana: 0.2, spirit: 0.8, leech: 4, regen: 3, rarity: 0.5, lifeKill: 0.5, manaRegen: 0.3,
 };
-/** One percent more damage. */
-const DAMAGE = 3.5;
-/** Elemental damage counts for less: the build's physical bonuses skip it. */
-const ELEMENTAL = 0.6;
-const MELEE_LEVEL = 8; // percent damage per skill level, roughly
+/** One percent more damage is worth this much of your life (two thirds of a
+ *  percent). A fixed number of points would count for less with every level. */
+const DAMAGE_LIFE = 1 / 150;
+/** Elemental damage next to physical. Equal: every damage passive in the Knight
+ *  build raises attack, sword or two-handed damage, whatever its type. */
+const ELEMENTAL = 1;
+const MELEE_LEVEL = 6; // percent damage per skill level: Charged Slash goes from 133% at 13 to 203% at 20
 /** Attacks can miss, and monsters dodge more as they level, so a point of
  *  accuracy is worth more damage early than late: 100 at level 40 is about 1.5%. */
 const ACCURACY = 0.6;
@@ -219,7 +222,7 @@ const LABEL: Record<string, string> = {
   phys: "added physical damage", ele: "added elemental damage", haste: "attack speed",
   melee: "level of melee skills", lifePct: "maximum life", armour: "armour", evasion: "evasion", shield: "energy shield", mana: "mana", spirit: "Spirit", leech: "life leech",
   regen: "life regeneration", rarity: "item rarity", accuracy: "accuracy", armourEle: "of armour against elemental", lifeHit: "life per hit",
-  lifeKill: "life per kill",
+  lifeKill: "life per kill", manaRegen: "mana regeneration",
 };
 /** Trade site totals, which count built-in stats and runes as well. */
 const TOTAL: Record<string, string> = {
@@ -227,7 +230,7 @@ const TOTAL: Record<string, string> = {
   lightning: "pseudo.pseudo_total_lightning_resistance", chaos: "pseudo.pseudo_total_chaos_resistance",
   str: "pseudo.pseudo_total_strength",
 };
-const PERCENT = new Set(["armourEle", "fire", "cold", "lightning", "chaos", "speed", "haste", "leech", "rarity", "lifePct"]);
+const PERCENT = new Set(["armourEle", "manaRegen", "fire", "cold", "lightning", "chaos", "speed", "haste", "leech", "rarity", "lifePct"]);
 const r1 = (n: number) => Math.round(n * 10) / 10;
 const amount = (stat: string, n: number) => `${r1(n)}${PERCENT.has(stat) ? "%" : ""} ${LABEL[stat]}`;
 
@@ -520,7 +523,14 @@ export class Gear {
   /** Average hit of your weapon, to judge what a few points of added damage do. */
   #hit(): number {
     const p = this.#state.worn.weapon?.props;
-    return p?.phys ? p.phys + p.ele * ELEMENTAL : 12 + this.totals.level * 1.6;
+    return p && p.phys + p.ele > 0 ? p.phys + p.ele * ELEMENTAL : 12 + this.totals.level * 1.6;
+  }
+  /** Points for one percent more damage: a share of your life, estimated from
+   *  your level, Strength and the flat life on what you wear. */
+  #damage(): number {
+    const { level, str } = this.totals;
+    const worn = SLOTS.reduce((n, s) => n + (this.#sums(this.#state.worn[s]).life ?? 0), 0);
+    return (28 + 12 * level + 2 * str + worn) * DAMAGE_LIFE;
   }
   /** Points for these stats on top of the rest of your character. */
   #points(sums: Sums, defence: number, without: Totals): number {
@@ -536,7 +546,7 @@ export class Gear {
     const damage = ((sums.phys ?? 0) + (sums.ele ?? 0) * ELEMENTAL) / this.#hit() * 100 + (sums.haste ?? 0) +
       (sums.melee ?? 0) * MELEE_LEVEL + (sums.accuracy ?? 0) * ACCURACY / Math.max(10, L);
     v += (sums.lifeHit ?? 0) * (this.#state.worn.weapon?.props?.aps || 1.2) * HITS_PER_ATTACK * ON_HIT * WORTH.regen!;
-    return v + damage * DAMAGE;
+    return v + damage * this.#damage();
   }
   #without(item: Item | null | undefined): Totals {
     const t = { ...this.totals }, s = this.#sums(item);
@@ -611,7 +621,7 @@ export class Gear {
     const percent = (re: RegExp) => item.mods.filter((m) => re.test(m.text)).reduce((s, m) => s + (m.value ?? 0), 0);
     const physNow = 1 + percent(/^\d+% increased Physical Damage$/) / 100, defNow = 1 + percent(/^\d+% increased (Armour|Evasion|Energy Shield)/) / 100;
     const hasteNow = 1 + percent(/^\d+% increased Attack Speed$/) / 100;
-    const advice = advise(item, this.#pool(item, slot), prices, Math.max(8, slot === "weapon" ? 3 * DAMAGE : 0), (added) => {
+    const advice = advise(item, this.#pool(item, slot), prices, Math.max(8, slot === "weapon" ? 3 * this.#damage() : 0), (added) => {
       const sums = { ...own }, l: Record<string, number> = {};
       for (const [stat, n] of added) {
         const [name, id] = stat.includes(":") ? stat.split(":") : [null, stat];
@@ -623,7 +633,7 @@ export class Gear {
         if (!old) return 0;
         const phys = (p.phys / physNow + g("physFlat")) * (physNow + g("physPct") / 100);
         const dps = (phys + (p.ele + g("eleFlat")) * ELEMENTAL) * p.aps * (hasteNow + g("aps") / 100) / hasteNow;
-        return this.#points(sums, 0, without) - mine + (dps - old.all) / old.all * 100 * DAMAGE;
+        return this.#points(sums, 0, without) - mine + (dps - old.all) / old.all * 100 * this.#damage();
       }
       const flat = g("armour") + g("evasion") * EVASION + g("shield") * SHIELD;
       const defence = (this.#defence(item) / defNow + flat) * (defNow + g("defPct") / 100);
@@ -672,7 +682,7 @@ export class Gear {
     const versus = (w: Item) => {
       const d = this.#dps(w);
       return this.#points(next, this.#defence(item), without) - this.#points(this.#sums(w), this.#defence(w), without) +
-        (slot === "weapon" && d && b ? (b.all - d.all) / d.all * 100 * DAMAGE : 0);
+        (slot === "weapon" && d && b ? (b.all - d.all) / d.all * 100 * this.#damage() : 0);
     };
     v.points = versus(worn);
     if (slot === "weapon" && a && b) {
@@ -703,13 +713,19 @@ export class Gear {
       else v.notes.push(`It would lower your ${LABEL[k]}, already under the cap, from ${before}% to ${after}%.`);
     }
     if (item.rarity === "Unique") v.notes.push("Its special effects aren't scored, so read them yourself.");
+    if (worn.rarity === "Unique") v.notes.push(`You'd lose the special effects of ${worn.name}, which aren't scored.`);
+    for (const m of worn.mods) {
+      if (m.type === "enchant" && /^Allocates /.test(m.text) && !item.mods.some((n) => n.text === m.text)) {
+        v.notes.push(`You'd lose your anointment (${m.text}), which isn't scored. Count the cost of anointing again.`);
+      }
+    }
     // Melee skills in 1.0 cost a lot of mana, and the sheet doesn't tell us your pool.
     const recoup = (i: Item) => i.mods.some((m) => /Recouped as Mana$/.test(m.text));
     const mana = Math.round((next.mana ?? 0) - (now.mana ?? 0));
     if (mana <= -40 || (recoup(worn) && !recoup(item))) {
       v.notes.push(`It would cost you ${mana < 0 ? `${-mana} maximum mana` : ""}${mana < 0 && recoup(worn) && !recoup(item) ? " and " : ""}${recoup(worn) && !recoup(item) ? "your damage recouped as mana" : ""}. Check that your skills don't run dry.`);
     }
-    const enough = Math.max(8, slot === "weapon" ? 3 * DAMAGE : 0);
+    const enough = Math.max(8, slot === "weapon" ? 3 * this.#damage() : 0);
     v.is = v.points >= enough ? "up" : v.points <= -enough ? "down" : "same";
     // A Forgemark turns each marked mod into a random fractured one, once per item.
     // The plain ones are for item level 64 and below; Bloodvials take over from 65.
@@ -764,9 +780,9 @@ export class Gear {
       const a = this.#dps(worn), p = best ? this.#expected(best[1]) : null;
       if (!p) return out;
       // Beats the whole sword you have: elemental damage and other mods too.
-      const need = 1.1 + Math.max(0, this.#points(now, 0, this.#without(worn))) / 100 / DAMAGE;
+      const need = 1.1 + Math.max(0, this.#points(now, 0, this.#without(worn))) / 100 / this.#damage();
       const floor = Math.ceil(a ? Math.max(a.all * need, Math.min(a.all * 1.25, p.dps)) : p.dps);
-      out.gain = a ? (p.dps - a.all) / a.all * 100 * DAMAGE : 0;
+      out.gain = a ? (p.dps - a.all) / a.all * 100 * this.#damage() : 0;
       // The ceiling: top damage tier and a decent flat roll on the best base.
       if (a && floor > p.dps * 1.5) {
         out.goodUntil = this.#nextBase(category, L);

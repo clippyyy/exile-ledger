@@ -389,3 +389,33 @@ Deno.test("notes: lost mana or recoup, and a dead mod a Forgemark could replace"
   const v = g.judge(ring("+60 to maximum Life", "+20% to Fire Resistance", "+20% to Cold Resistance", "11% increased Spell Damage"), null, null)!;
   eq([v.is, v.notes.some((n) => n.startsWith("“11% increased Spell Damage” isn't scored for you. If you don't need it, a Forgemark"))], ["up", true]);
 });
+
+Deno.test("damage keeps its worth as your life grows, and a lost anointment is noted", () => {
+  const g = fresh();
+  g.setTotals({ level: 75, fire: 103, cold: 70, lightning: 104, chaos: 11, str: 100, dex: 75, int: 46 });
+  const amulet = (base: string, ...mods: string[]) => item("Amulets", base, "", "Level 56", mods);
+  g.wear(ring("+111 to maximum Life"), "ring1", null, null);
+  g.wear(ring("+54 to maximum Life"), "ring2", null, null);
+  g.wear(amulet("Azure Amulet", "Allocates Viridi's Will (enchant)", "28% increased Mana Regeneration Rate (implicit)", "+340 to Accuracy Rating",
+    "+31 to maximum Life", "+25 to maximum Mana", "+9 to all Attributes", "+2 to Level of all Melee Skills", "+38% to Lightning Resistance"), "amulet", null, null);
+  const v = g.judge(amulet("Gold Amulet", "20% increased Rarity of Items found (implicit)", "+119 to maximum Life", "+92 to Accuracy Rating",
+    "+17 to Strength", "+31 to Dexterity", "+27% to Lightning Resistance"), null, null)!;
+  eq([v.slot, v.is, v.changes.some((c) => c.text === "−28% mana regeneration")], ["amulet", "down", true]);
+  eq(v.notes.filter((n) => n.includes("anointment")), ["You'd lose your anointment (Allocates Viridi's Will), which isn't scored. Count the cost of anointing again."]);
+});
+
+Deno.test("replacing a unique says its special effects aren't scored", () => {
+  const g = fresh();
+  const old = { ...ring("+10 to maximum Life"), rarity: "Unique", name: "Some Unique" } as ReturnType<typeof ring>;
+  g.wear(old, "ring1", null, null);
+  g.wear({ ...ring("+200 to maximum Life"), name: "Other Ring" }, "ring2", null, null);
+  const v = g.judge(ring("+60 to maximum Life"), null, null)!;
+  eq([v.slot, v.notes], ["ring1", ["You'd lose the special effects of Some Unique, which aren't scored."]]);
+});
+
+Deno.test("a fire sword with more damage beats a physical one with less", () => {
+  const g = fresh();
+  const s = (damage: string) => item("Two Hand Swords", "Rippled Longsword", `${damage}\nAttacks per Second: 1.25`, "Level 16, 21 Str, 16 Dex", ["+10 to Strength"]);
+  g.wear(s("Elemental Damage: 60-100 (fire)"), "weapon", null, null);
+  eq(g.judge(s("Physical Damage: 45-75"), null, null)!.is, "down");
+});
