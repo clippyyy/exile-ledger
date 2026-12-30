@@ -110,6 +110,7 @@ By default each price is shown in the currency most buyers pay for that item wit
 - The app asks `web.poecdn.com` for hourly currency trades and `poe.ninja` for unique prices. poe.ninja sees the league and the type of unique, not your item. With a loot filter, every type is loaded, not only those you've copied.
 - Your browser loads item pictures from `web.poecdn.com`.
 - When you copy a rare you won't use (or one that looks valuable), or a unique whose poe.ninja price could mislead, the app searches pathofexile.com's trade site for items like it, to tell you what it could sell for: at most 3 searches and 2 fetches per copy, never on a timer, and it stops short of the site's rate limits. It sends the search and the app's name, with no login or cookie. This uses the trade site the way Exiled Exchange 2 and Sidekick do, which GGG's terms don't officially allow. Each check is logged in `price-checks.jsonl` in the data folder.
+- The shopping list page (`/shop`) shows live offers for items listed in `picks.json` in the data folder, a file you write yourself; without it the page is empty. It searches the trade site only when you open or return to the page (if the last prices are over 5 minutes old) or press its button, never on a timer, and shares the same rate limits. The last prices are kept in `shop-cache.json`.
 - Opening a trade link sends that item's details to pathofexile.com.
 
 These sites see your IP address, as with any website. Your ledger, build and gear are never uploaded, and there is no tracking.

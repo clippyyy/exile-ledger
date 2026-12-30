@@ -34,6 +34,8 @@ export interface Props {
   dex: number;
   int: number;
   quality?: number;
+  /** chance in percent, on shields */
+  block?: number;
 }
 
 export interface Item {
@@ -75,6 +77,10 @@ const CLASSES: Record<string, [string, string]> = {
   "Gloves": ["armour.gloves", "ARMOUR"],
   "Helmets": ["armour.helmet", "ARMOUR"],
   "Shields": ["armour.shield", "ARMOUR"],
+  // 1.0 copies name the kind of shield. "Targes" is a guess from the base names; the other two were seen.
+  "Tower Shields": ["armour.shield", "ARMOUR"],
+  "Crest Shields": ["armour.shield", "ARMOUR"],
+  "Targes": ["armour.shield", "ARMOUR"],
   "Bucklers": ["armour.buckler", "ARMOUR"],
   "Foci": ["armour.focus", "ARMOUR"],
   "Quivers": ["armour.quiver", "Quiver"],
@@ -189,9 +195,9 @@ export function readStat(line: string, stats: StatTable, category: string) {
   const hit = matchStat(cleanLine(line).text, stats, cls?.[1][1] ?? "", singular(cls?.[0] ?? ""));
   return hit && { key: modKey(Object.values(hit.variant.ids)[0]), value: hit.value };
 }
-/** "Shields" -> "Shield": a few stats apply to one armour type only. */
+/** "Tower Shields" -> "Shield": a few stats apply to one armour type only. */
 const singular = (itemClass: string) =>
-  itemClass === "Gloves" ? itemClass : itemClass.replace(/s$/, "");
+  itemClass === "Gloves" ? itemClass : CLASSES[itemClass]?.[0] === "armour.shield" ? "Shield" : itemClass.replace(/s$/, "");
 export const modKey = (ids: string[]) => ids[0].slice(ids[0].indexOf(".") + 1);
 
 function readProps(lines: string[]): Props {
@@ -212,6 +218,7 @@ function readProps(lines: string[]): Props {
     else if (name === "Evasion Rating") p.evasion = n(rest.match(/^[\d,]+/)?.[0]);
     else if (name === "Quality") p.quality = n(rest.match(/\d+/)?.[0]);
     else if (name === "Energy Shield") p.shield = n(rest.match(/^[\d,]+/)?.[0]);
+    else if (/^Block chance$/i.test(name)) p.block = n(rest.match(/^\d+/)?.[0]);
     else if (name === "Requires") {
       p.level = n(rest.match(/Level (\d+)/)?.[1]);
       const need = (a: string) =>

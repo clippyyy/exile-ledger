@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shopping list - Exile Ledger</title>
+<link rel="icon" href="/icon.png">
+<link rel="preload" href="/fonts/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/shop.js"></script>
+</head>
+<body class="shop">
+<header class="nav">
+  <h1><img src="/icon.png" alt="" width="26" height="26">Exile Ledger</h1>
+  <a class="to" href="/">Back to the ledger</a>
+</header>
+<div id="hall" aria-hidden="true">
+  <i class="flame f1"></i><i class="flame f2"></i><i class="flame far f3"></i><i class="flame far f4"></i>
+  <div id="exile" class="duelist"></div>
+</div>
+<main>
+  <h2 id="head">Shopping list</h2>
+  <p id="error" role="alert" hidden></p>
+  <p id="said" class="sr" aria-live="polite"></p>
+  <div id="picks"></div>
+</main>
+<footer>This product isn't affiliated with or endorsed by Grinding Gear Games in any way. Prices are listings on the official trade site.</footer>
+</body>
+</html>

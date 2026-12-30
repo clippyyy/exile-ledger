@@ -425,3 +425,95 @@ Deno.test("negative resistances are read however the game writes them", () => {
     eq(ring(m).mods.map((x) => [x.text, x.value]), [["-39% to Fire Resistance", -39]]);
   }
 });
+
+Deno.test("regression: a new rune in a worn piece asks for the sheet, and isn't counted twice", () => {
+  const boots = (...mods: string[]) => item("Boots", "Rough Greaves", "Armour: 50", "Level 10", mods);
+  const bare = boots("+34% to Lightning Resistance"), runed = boots("+18% to Lightning Resistance (rune)", "+34% to Lightning Resistance");
+  eq(runed.mods.map((m) => m.type), ["rune", "explicit"]);
+  const g = fresh(), sheet = () => g.view(null, null).sheet!;
+  g.wear(bare, "boots", null, null);
+  g.setTotals({ lightning: 66 }); // a sheet that already counts the rune
+  eq(g.wear(runed, "boots", null, null), true);
+  eq([g.totals.lightning, sheet().ask, sheet().swaps], [66, true, 0]);
+  g.undo();
+  eq([g.totals.lightning, sheet().ask], [66, false]);
+  g.wear(runed, "boots", null, null);
+  g.setTotals({ lightning: 66 });
+  eq(sheet().ask, false);
+  // Another piece still moves the numbers, rune and all.
+  g.wear(boots("+10% to Lightning Resistance"), "boots", null, null);
+  eq([g.totals.lightning, sheet().swaps], [24, 1]);
+});
+
+// Mods and layout as poe2db and the trade site list them; not a real copy from the game.
+const pillar = () => parse(`Item Class: Tower Shields
+Rarity: Unique
+Chernobog's Pillar
+Blacksteel Tower Shield
+--------
+Quality: +20% (augmented)
+Block chance: 26%
+Armour: 1,204 (augmented)
+--------
+Requires: Level 61, 86 Str
+--------
+Item Level: 80
+--------
+{ Unique Modifier — Armour }
+120(100-149)% increased Armour
+{ Unique Modifier — Damage, Elemental, Fire }
+Gain 1% of damage as Fire damage per 1% Chance to Block
+{ Unique Modifier — Elemental, Fire, Resistance }
++33(30-40)% to Fire Resistance
+{ Unique Modifier — Chaos, Resistance }
++25(23-29)% to Chaos Resistance
+--------
+Corrupted
+`);
+const crest = () => item("Crest Shields", "Sigil Crest Shield", "Block chance: 25%\nArmour: 60\nEnergy Shield: 20", "Level 20, 20 Str, 20 Int", ["+40 to maximum Life", "+10% to Fire Resistance"]);
+
+Deno.test("shields: every 1.0 class name is read, with block and local armour", () => {
+  const p = pillar();
+  eq([p.category, p.props!.block, p.props!.armour, p.unread ?? []], ["armour.shield", 26, 1204, []]);
+  eq(p.mods.map((m) => m.value).slice(2), [33, 25]);
+  eq(crest().category, "armour.shield");
+  eq(item("Targes", "Leather Targe", "Block chance: 25%", "Level 5", ["+10 to maximum Life"]).category, "armour.shield");
+});
+
+Deno.test("shields: wearing one asks for the sheet, swaps move totals, and an empty hand is never weak", () => {
+  const g = fresh();
+  eq(g.view(null, null).slots.some((s) => s.slot === "offhand"), false);
+  const first = g.judge(pillar(), null, null)!;
+  eq([first.slot, first.is], ["offhand", "first"]);
+  if (!first.notes.some((n) => /special effects aren't scored/.test(n))) throw new Error("should say what isn't scored");
+  eq(g.wear(pillar(), "offhand", null, null), true);
+  eq([g.totals.fire, g.view(null, null).sheet!.ask], [51, true]);
+  const row = g.view(null, null).slots.find((s) => s.slot === "offhand")!;
+  eq([row.weak, row.target.lines, row.has.includes("26% block chance")], [false, [], true]);
+  eq(g.weakSlots(null, null).weak.includes("off-hand"), false);
+  g.undo();
+  eq([g.view(null, null).slots.length, g.view(null, null).sheet!.ask], [9, false]);
+
+  g.wear(pillar(), "offhand", null, null);
+  g.setTotals({ fire: 85, chaos: 52 });
+  eq(g.judge(crest(), null, null)!.notes.some((n) => n.includes("off the cap: 85% to 62%")), true);
+  g.wear(crest(), "offhand", null, null);
+  eq([g.totals.fire, g.totals.chaos], [62, 27]);
+  eq(g.bare(), true);
+  eq([g.totals.fire, g.bare()], [52, false]);
+  g.undo();
+  eq([g.totals.fire, g.view(null, null).slots[1].item!.base], [62, "Sigil Crest Shield"]);
+});
+
+Deno.test("shields: gear saved before there was an off-hand still loads", async () => {
+  const saved = { totals: TOTALS, worn: { ring1: ring("+10 to Strength") }, undo: null, gems: [], act: 3, area: 30 };
+  const real = Deno.readTextFile;
+  Deno.readTextFile = () => Promise.resolve(JSON.stringify(saved));
+  try {
+    const g = new Gear("/nonexistent/x.json", data, stats);
+    await g.load();
+    eq([g.totals.fire, g.view(null, null).known, g.view(null, null).slots.length], [51, 1, 9]);
+  } finally {
+    Deno.readTextFile = real;
+  }
+});

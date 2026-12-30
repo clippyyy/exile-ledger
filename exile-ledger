@@ -46,7 +46,7 @@ if [[ -d "$docs" && "$docs" != *,* ]]; then
 else docs=""; fi
 
 # The server may read this folder, use its data folder, and reach three sites
-# (the trade site only when you copy a rare).
+# (the trade site only when you copy a rare or look at your shopping list).
 # From the game it reads the log and your loot filter. It writes one filter,
 # once you ask for it.
 # It cannot run programs, read other files or see environment variables.

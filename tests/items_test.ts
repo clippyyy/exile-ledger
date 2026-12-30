@@ -422,3 +422,10 @@ Deno.test("a line of a unique the app can't read is reported", () => {
   const i = parse("Item Class: Rings\nRarity: Unique\nX\nGold Ring\n--------\nItem Level: 73\n--------\n{ Unique Modifier }\n+5(1-9) to Something Unheard Of\n--------\nFlavour text.\n");
   eq(i.unread, ["+5 to Something Unheard Of"]);
 });
+
+Deno.test("regression: upgrade searches for jewellery have no attribute limits", () => {
+  const req = (category: string) =>
+    JSON.parse(new URL(targetUrl({ category, level: 80, str: 128, dex: 70, int: 31, mods: [] }, "Standard")).searchParams.get("q")!).query.filters.req_filters.filters;
+  for (const c of ["accessory.ring", "accessory.belt", "accessory.amulet"]) eq(req(c), { lvl: { max: 80 } });
+  eq(req("armour.gloves"), { lvl: { max: 80 }, str: { max: 128 }, dex: { max: 70 }, int: { max: 31 } });
+});

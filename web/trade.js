@@ -60,7 +60,8 @@ export function targetUrl(t, league, budget = 0) {
       req_filters: { filters: { lvl: { max: t.level } } },
     },
   };
-  for (const k of ["str", "dex", "int"]) if (t[k] > 0) query.filters.req_filters.filters[k] = { max: t[k] };
+  // Jewellery needs no attributes, and the site finds no rings or belts with these limits on.
+  if (!t.category.startsWith("accessory.")) for (const k of ["str", "dex", "int"]) if (t[k] > 0) query.filters.req_filters.filters[k] = { max: t[k] };
   if (t.pdps) query.filters.equipment_filters = { filters: { pdps: { min: t.pdps } } };
   // No currency option means "Exalted Orb Equivalent"; "exalted" would hide anything priced in chaos or divines.
   if (budget > 0) query.filters.trade_filters = { filters: { price: { max: budget } } };

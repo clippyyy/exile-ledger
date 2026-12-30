@@ -275,7 +275,7 @@ function search(entry) {
 }
 
 // --- gear -------------------------------------------------------------------
-const PART = { weapon: "Weapon", helmet: "Helmet", chest: "Body armour", gloves: "Gloves", boots: "Boots", belt: "Belt", amulet: "Amulet", ring1: "Left ring", ring2: "Right ring",
+const PART = { weapon: "Weapon", offhand: "Off-hand", helmet: "Helmet", chest: "Body armour", gloves: "Gloves", boots: "Boots", belt: "Belt", amulet: "Amulet", ring1: "Left ring", ring2: "Right ring",
   lifeflask: "Life flask", manaflask: "Mana flask", charm1: "Charm", charm2: "Second charm", charm3: "Third charm" };
 const isFlask = (slot) => /flask|charm/.test(slot);
 const slotOf = (name) => [...state.gear.slots, ...state.gear.flasks ?? []].find((s) => s.slot === name);
@@ -350,7 +350,7 @@ function sellBlock(entry, c) {
       el("div", { class: "row" }, link("Search the trade site")));
   }
   if (!s.n || s.ex === undefined) {
-    return el("div", { class: "sell" }, el("p", {}, "No price: nothing like it is listed."), el("div", { class: "row" }, link("See the search")));
+    return el("div", { class: "sell" }, el("p", {}, s.rows?.length ? "No price: only a few like it are listed, and what they ask is all over the place." : "No price: nothing like it is listed."), el("div", { class: "row" }, link("See the search")));
   }
   if (s.unique) {
     const { ninja, usual } = entry.price;
@@ -386,7 +386,9 @@ function sellDetails(s) {
 
 /** Wear it, craft on it, sell it or leave it: one answer, the reason, and the button to press. */
 function decide(entry) {
-  const { item, price, match, verdict: v } = entry, cost = priceText(entry);
+  const { item, price, match } = entry, cost = priceText(entry);
+  // Most two-handers leave the off-hand empty, so a first shield is only yours if you say so.
+  const v = entry.verdict?.slot === "offhand" && entry.verdict.is === "first" ? null : entry.verdict;
   const part = v && PART[v.slot].toLowerCase(), worn = v && slotOf(v.slot)?.item;
   const answer = (head, why, tone = "", main = "", also = "") => ({ head, why, tone, main, also });
   const flask = v && isFlask(v.slot);
@@ -496,14 +498,21 @@ function weakCard(s) {
     lookFor(s.target),
     fold(s.slot, "", el("summary", {}, "Where to get one"), hasText(s), sources(s.target)));
 }
+function takeOff() {
+  const b = el("button", { type: "button", class: "quietly", onclick: () => change({ do: "bare" }) }, "I took it off");
+  b.dataset.key = "bare";
+  return b;
+}
 function slotRow(s) {
   const t = s.target;
   return el("li", {}, fold(s.slot, "", el("summary", { class: "slot" }, slotPicture(s),
     el("span", {}, el("b", {}, PART[s.slot]), wornName(s),
       isFlask(s.slot) ? flaskBrief(s) : el("span", { class: "brief" }, t.lines.length ? t.lines.map((l) => l.text).join(", ")
         : t.goodUntil !== null ? `Nothing needed until level ${t.goodUntil}`
+        : s.slot === "offhand" ? s.has.join(", ") || "No suggestions for off-hands"
         : s.item ? "No suggestions for this kind of weapon" : "Copy the one you're using"))),
-    el("div", { class: "more" }, (s.has.length > 0 || !s.item || !isFlask(s.slot)) && hasText(s), t.lines.length > 0 && !isFlask(s.slot) && lookFor(t), sources(t))));
+    el("div", { class: "more" }, (s.has.length > 0 || !s.item || !isFlask(s.slot)) && hasText(s), t.lines.length > 0 && !isFlask(s.slot) && lookFor(t), sources(t),
+      s.slot === "offhand" && takeOff())));
 }
 function flaskBrief(s) {
   const t = s.target, next = t.lines[0]?.text;
@@ -523,7 +532,8 @@ function sheetNotes(sh) {
   const out = [];
   if (sh.shifted > 0) out.push(`Resistances shown ${sh.shifted}% lower than your sheet: the penalty went up since you entered it.`);
   else if (sh.shifted < 0) out.push(`Resistances shown ${-sh.shifted}% higher than your sheet: this area has a smaller penalty.`);
-  if (sh.swaps >= 3) out.push(`Your sheet is ${sh.swaps} swaps old. Enter it again (Edit stats) so resistances stay right.`);
+  if (sh.ask) out.push("You put on a shield or changed a rune, and I can't tell if your sheet counts it yet. Enter your sheet again (Edit stats) so resistances and attributes are right.");
+  else if (sh.swaps >= 3) out.push(`Your sheet is ${sh.swaps} swaps old. Enter it again (Edit stats) so resistances stay right.`);
   const low = sh.next && Object.entries(sh.next.res).filter(([, v]) => v < 75);
   if (low?.length) out.push(`In ${sh.next.where} the penalty becomes −${sh.next.penalty}%: ${low.map(([k, v]) => `${k} ${v}%`).join(", ")}.`);
   return out;

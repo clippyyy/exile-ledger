@@ -22,7 +22,10 @@ export interface GearData {
 export const SLOTS = ["weapon", "helmet", "chest", "gloves", "boots", "belt", "amulet", "ring1", "ring2"] as const;
 /** Kept apart from gear: they don't change your stats or count as weak slots. */
 const FLASKS = ["lifeflask", "manaflask"] as const, CHARMS = ["charm1", "charm2", "charm3"] as const;
-const EVERY = [...SLOTS, ...FLASKS, ...CHARMS];
+/** Gear too, but most characters with a two-hander leave it empty, and there's no data to
+ *  suggest upgrades from. So it counts for your stats and is never weak or missing. */
+const WORN = [...SLOTS, "offhand"] as const;
+const EVERY = [...WORN, ...FLASKS, ...CHARMS];
 export type SlotName = typeof EVERY[number];
 const CATEGORY: Record<string, string> = {
   helmet: "armour.helmet",
@@ -34,7 +37,8 @@ const CATEGORY: Record<string, string> = {
   ring1: "accessory.ring",
   ring2: "accessory.ring",
 };
-const kind = (slot: SlotName) => slot.replace(/\d$/, "");
+const OFFHAND = new Set(["armour.shield", "armour.buckler"]);
+const kind = (slot: SlotName) => slot === "offhand" ? "off-hand" : slot.replace(/\d$/, "");
 
 type Stat =
   | "life" | "fire" | "cold" | "lightning" | "chaos" | "str" | "dex" | "int" | "speed" | "phys" | "ele"
@@ -170,7 +174,7 @@ interface Saved {
   totals: Totals | null;
   worn: Partial<Record<SlotName, Item>>;
   /** what the last "Wearing it" replaced, for Undo */
-  undo: { slot: SlotName; item: Item | null; totals: Totals | null } | null;
+  undo: { slot: SlotName; item: Item | null; totals: Totals | null; sheetAsk?: boolean } | null;
   gems: string[];
   act: number | null;
   area: number | null;
@@ -180,6 +184,8 @@ interface Saved {
   sheetPenalty?: number | null;
   /** swaps since then, which the sheet's numbers only follow by sums */
   sheetSwaps?: number;
+  /** a worn piece got another rune, or a first shield went on, and the sheet may or may not count it yet */
+  sheetAsk?: boolean;
 }
 
 export interface Verdict {
@@ -308,6 +314,7 @@ export class Gear {
     if (["fire", "cold", "lightning"].some((k) => Object.hasOwn(raw, k))) {
       this.#state.sheetPenalty = this.penaltyNow;
       this.#state.sheetSwaps = 0;
+      this.#state.sheetAsk = false;
     }
     this.#state.totals = next;
     this.#save();
@@ -340,16 +347,35 @@ export class Gear {
     if (!this.#fits(item, build, stage).includes(slot as SlotName) || !item.identified) return false;
     const at = slot as SlotName, s = this.#state, old = s.worn[at] ?? null;
     if (old && same(old, item) && JSON.stringify(old.props) === JSON.stringify(item.props)) return true; // a double click, which would lose the undo
-    s.undo = { slot: at, item: old, totals: structuredClone(s.totals) };
-    // The first item you tell us about is already part of your totals.
+    s.undo = { slot: at, item: old, totals: structuredClone(s.totals), sheetAsk: s.sheetAsk };
+    // The first item you tell us about is already part of your totals. A shield may well be
+    // newer than your sheet, since that hand is often empty: ask instead of guessing.
+    if (!old && at === "offhand" && s.totals && [...RES, "chaos", ...ATTR].some((k) => this.#sums(item)[k as Stat])) s.sheetAsk = true;
     if (old && s.totals) {
-      const a = this.#sums(old), b = this.#sums(item);
-      for (const k of [...RES, "chaos", ...ATTR] as const) {
-        s.totals[k] = Math.round(s.totals[k] + (b[k] ?? 0) - (a[k] ?? 0));
+      const a = this.#sums(old), b = this.#sums(item), keys = [...RES, "chaos", ...ATTR] as const;
+      if (samePiece(old, item)) {
+        // Only its runes changed. Your sheet may already count them, so ask instead of adding them twice.
+        if (keys.some((k) => (a[k] ?? 0) !== (b[k] ?? 0))) s.sheetAsk = true;
+      } else {
+        for (const k of keys) s.totals[k] = Math.round(s.totals[k] + (b[k] ?? 0) - (a[k] ?? 0));
+        s.sheetSwaps = (s.sheetSwaps ?? 0) + 1;
       }
-      s.sheetSwaps = (s.sheetSwaps ?? 0) + 1;
     }
     s.worn[at] = structuredClone(item);
+    this.#save();
+    return true;
+  }
+  /** You put your shield away, say for a two-hander. */
+  bare(): boolean {
+    const s = this.#state, old = s.worn.offhand;
+    if (!old) return false;
+    s.undo = { slot: "offhand", item: old, totals: structuredClone(s.totals), sheetAsk: s.sheetAsk };
+    if (s.totals) {
+      const a = this.#sums(old);
+      for (const k of [...RES, "chaos", ...ATTR] as const) s.totals[k] = Math.round(s.totals[k] - (a[k] ?? 0));
+      s.sheetSwaps = (s.sheetSwaps ?? 0) + 1;
+    }
+    delete s.worn.offhand;
     this.#save();
     return true;
   }
@@ -365,10 +391,13 @@ export class Gear {
     if (!u) return false;
     const t = this.#state.totals;
     // Take back only what the swap changed, so later edits and level-ups stay.
-    if (u.item && t) {
-      const a = this.#sums(this.#state.worn[u.slot]), b = this.#sums(u.item);
+    const on = this.#state.worn[u.slot];
+    if (u.item && on && samePiece(u.item, on)) this.#state.sheetAsk = !!this.#state.sheetAsk && !!u.sheetAsk;
+    else if (u.item && t) {
+      const a = this.#sums(on), b = this.#sums(u.item);
       for (const k of [...RES, "chaos", ...ATTR] as const) t[k] = Math.round(t[k] + (b[k] ?? 0) - (a[k] ?? 0));
     }
+    if (!u.item) this.#state.sheetAsk = !!this.#state.sheetAsk && !!u.sheetAsk;
     if (u.item) this.#state.worn[u.slot] = u.item;
     else delete this.#state.worn[u.slot];
     this.#state.undo = null;
@@ -388,6 +417,7 @@ export class Gear {
     if (weapon ? item.category === weapon : item.category.startsWith("weapon.")) return ["weapon"];
     if (item.category === "flask") return [/Life/.test(item.itemClass) ? "lifeflask" : "manaflask"];
     if (item.category === "flask.charm") return CHARMS.slice(0, this.#charmSlots());
+    if (OFFHAND.has(item.category)) return ["offhand"];
     return SLOTS.filter((s) => CATEGORY[s] === item.category);
   }
 
@@ -529,7 +559,7 @@ export class Gear {
    *  your level, Strength and the flat life on what you wear. */
   #damage(): number {
     const { level, str } = this.totals;
-    const worn = SLOTS.reduce((n, s) => n + (this.#sums(this.#state.worn[s]).life ?? 0), 0);
+    const worn = WORN.reduce((n, s) => n + (this.#sums(this.#state.worn[s]).life ?? 0), 0);
     return (28 + 12 * level + 2 * str + worn) * DAMAGE_LIFE;
   }
   /** Points for these stats on top of the rest of your character. */
@@ -538,7 +568,7 @@ export class Gear {
     defence += (sums.armour ?? 0) + (sums.evasion ?? 0) * EVASION + (sums.shield ?? 0) * SHIELD;
     const perArmour = 0.2 * 28 / Math.max(28, L);
     // Armour that also stops elemental hits: as good as that much armour again.
-    const armour = SLOTS.reduce((n, s) => n + (this.#state.worn[s]?.props?.armour ?? 0), 0);
+    const armour = WORN.reduce((n, s) => n + (this.#state.worn[s]?.props?.armour ?? 0), 0);
     let v = (defence + (sums.armourEle ?? 0) / 100 * armour) * perArmour + (sums.lifePct ?? 0) * (28 + 12 * L + 2 * without.str) / 100;
     for (const [k, n] of Object.entries(sums) as [Stat, number][]) v += (WORTH[k] ?? 0) * n;
     for (const k of RES) v += resist(without[k] + (sums[k] ?? 0)) - resist(without[k]);
@@ -577,7 +607,8 @@ export class Gear {
     if (on) all[0].worn = true;
     // Two rings: an empty finger first, then the one it improves most.
     const v = all.find((v) => v.is === "first") ?? all.sort((a, b) => b.points - a.points)[0];
-    if (prices && item.props.level <= this.totals.level + 2 && (on || v.is === "same" || v.is === "down")) {
+    // There are no crafting odds for shields.
+    if (prices && v.slot !== "offhand" && item.props.level <= this.totals.level + 2 && (on || v.is === "same" || v.is === "down")) {
       const a = this.#craft(item, v.slot, prices);
       const own = on ? null : this.#state.worn[v.slot], b = a && own ? this.#craft(own, v.slot, prices) : null;
       // Point to your own item when orbs do more there, whether or not this one is worth it alone.
@@ -673,6 +704,7 @@ export class Gear {
       }
     }
     if (!item.identified) return { ...v, is: "unidentified" };
+    if (slot === "offhand" && !(worn && same(worn, item))) v.notes.push(`Its block chance ${item.rarity === "Unique" ? "and special effects aren't" : "isn't"} scored, so compare ${item.rarity === "Unique" ? "those" : "that"} yourself.`);
     if (!worn) return v;
 
     const a = this.#dps(worn), b = this.#dps(item);
@@ -700,9 +732,11 @@ export class Gear {
       const d = p[k] - (worn.props?.[k] ?? 0);
       if (d) v.changes.push({ text: `${d > 0 ? "+" : "−"}${Math.abs(d)} ${name}`, good: d > 0 });
     }
+    const block = (p.block ?? 0) - (worn.props?.block ?? 0);
+    if (block) v.changes.push({ text: `${block > 0 ? "+" : "−"}${Math.abs(block)}% block chance`, good: block > 0 });
     for (const k of ATTR) {
       const left = without[k] + (next[k] ?? 0);
-      const bad = SLOTS.filter((s) => s !== slot && (this.#state.worn[s]?.props?.[k] ?? 0) > left);
+      const bad = WORN.filter((s) => s !== slot && (this.#state.worn[s]?.props?.[k] ?? 0) > left);
       if (bad.length) v.notes.push(`You'd be short of ${LABEL[k]} for your ${bad.map(kind).join(" and ")}.`);
     }
     for (const k of RES) {
@@ -712,7 +746,7 @@ export class Gear {
       else if (after < RES_FLOOR) v.notes.push(`It would drop your ${LABEL[k]} to ${after}%.`);
       else v.notes.push(`It would lower your ${LABEL[k]}, already under the cap, from ${before}% to ${after}%.`);
     }
-    if (item.rarity === "Unique") v.notes.push("Its special effects aren't scored, so read them yourself.");
+    if (item.rarity === "Unique" && slot !== "offhand") v.notes.push("Its special effects aren't scored, so read them yourself.");
     if (worn.rarity === "Unique") v.notes.push(`You'd lose the special effects of ${worn.name}, which aren't scored.`);
     for (const m of worn.mods) {
       if (m.type === "enchant" && /^Allocates /.test(m.text) && !item.mods.some((n) => n.text === m.text)) {
@@ -860,7 +894,7 @@ export class Gear {
   view(build: Build | null, stage: number | null) {
     const weapon = this.#weapon(build, stage);
     const known = SLOTS.filter((s) => this.#state.worn[s]).length;
-    const slots = SLOTS.map((slot) => {
+    const slots: { slot: SlotName; category: string; item: Item | null; has: string[]; target: Target; weak: boolean }[] = SLOTS.map((slot) => {
       const category = slot === "weapon" ? weapon : CATEGORY[slot];
       const item = this.#state.worn[slot] ?? null;
       const dps = this.#dps(item);
@@ -870,6 +904,14 @@ export class Gear {
       else if (item?.props?.armour) has.push(`${item.props.armour} armour`);
       return { slot, category, item, has, target: this.target(slot, category), weak: false };
     });
+    const off = this.#state.worn.offhand;
+    if (off) {
+      const sums = this.#sums(off), has = (Object.keys(LABEL) as Stat[]).filter((k) => sums[k]).map((k) => amount(k, sums[k]!));
+      if (off.props?.armour) has.push(`${off.props.armour} armour`);
+      if (off.props?.block) has.push(`${off.props.block}% block chance`);
+      const target: Target = { lines: [], base: null, gain: 0, goodUntil: null, craft: null, vendor: false, trade: null };
+      slots.splice(1, 0, { slot: "offhand", category: off.category!, item: off, has, target, weak: false });
+    }
     const weak = slots.filter((s) => s.item && s.target.gain > 0).sort((a, b) => b.target.gain - a.target.gain).slice(0, 3);
     for (const s of weak) s.weak = known >= 5;
     const charms = this.#charms(build, stage);
@@ -884,7 +926,7 @@ export class Gear {
       sheet: this.#sheet(),
       act: this.#state.act,
       stage,
-      known,
+      known: known + (off ? 1 : 0),
       slots,
       flasks: extra,
       undo: this.#state.undo && this.#state.undo.slot,
@@ -905,6 +947,7 @@ export class Gear {
       penalty: now,
       shifted: this.#shift(),
       swaps: this.#state.sheetSwaps ?? 0,
+      ask: this.#state.sheetAsk ?? false,
       next: step === null || now === null || !where ? null : {
         where, penalty: step,
         res: Object.fromEntries(RES.map((k) => [k, Math.min(CAP, t[k] - (step - now))])),
@@ -924,5 +967,10 @@ export class Gear {
 }
 /** Many flasks share a name, so there quality tells them apart. */
 const same = (a: Item, b: Item) => JSON.stringify([a.name, a.base, a.mods, id(a)]) === JSON.stringify([b.name, b.base, b.mods, id(b)]);
+/** The same piece, whatever runes are in it. */
+const samePiece = (a: Item, b: Item) => {
+  const bare = (i: Item): Item => ({ ...i, mods: i.mods.filter((m) => m.type !== "rune") });
+  return a.itemLevel === b.itemLevel && same(bare(a), bare(b));
+};
 const id = (i: Item) => i.category?.startsWith("flask") ? i.props?.quality ?? 0 : null;
 const amountShort = (stat: string, n: number) => `${r1(n)}${PERCENT.has(stat) ? "%" : ""}`;

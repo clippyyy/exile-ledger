@@ -1,6 +1,6 @@
 // Local web server. Listens on 127.0.0.1 only and runs under Deno permissions
 // that allow: this folder (read), the data folder, two price hosts, and the trade site (only
-// searched when you copy a rare).
+// searched when you copy a rare or look at your shopping list).
 import { Exchange } from "./exchange.ts";
 import { Uniques } from "./uniques.ts";
 import { Ledger } from "./ledger.ts";
@@ -14,6 +14,7 @@ import { sleep } from "./util.ts";
 import { Trade } from "./trade2.ts";
 import { Seller, uniqueDoubts } from "./sell.ts";
 import { matchBuild } from "./build.ts";
+import { Shop } from "./shop.ts";
 
 // The game's log and documents folder are optional: without them you set your
 // level yourself and no loot filter is written.
@@ -90,12 +91,16 @@ const exchange = new Exchange(dataDir, push);
 const uniques = new Uniques(dataDir);
 const ledger = new Ledger(`${dataDir}/ledger.json`, items, exchange, uniques);
 const gear = new Gear(`${dataDir}/character.json`, gearData, stats, pools);
+// One for both, so they share the trade site's limits.
+const trade = new Trade(dataDir);
+const shop = new Shop(`${dataDir}/picks.json`, `${dataDir}/shop-cache.json`, trade);
 // Asks the trade site what items like a copied rare sell for. Only ever on a copy.
-const seller = new Seller(new Trade(dataDir), await load("data/value_mods.json"), pools, gearData.bases, `${dataDir}/price-checks.jsonl`, push);
+const seller = new Seller(trade, await load("data/value_mods.json"), pools, gearData.bases, `${dataDir}/price-checks.jsonl`, push);
 const filter = new Filter(`${dataDir}/filter.json`, docsDir || null, gearData);
 await ledger.load();
 await gear.load();
 await filter.load();
+await shop.load();
 
 /** The stage you picked, or else the one for the act you're in. */
 const stageNow = () => ledger.stage ?? gear.stageFor(ledger.build);
@@ -193,6 +198,8 @@ const json = (data: unknown, status = 200) =>
 
 const FILES: Record<string, [string, string]> = {
   "/": ["web/index.html", "text/html; charset=utf-8"],
+  "/shop": ["web/shop.html", "text/html; charset=utf-8"],
+  "/shop.js": ["web/shop.js", "text/javascript; charset=utf-8"],
   "/app.js": ["web/app.js", "text/javascript; charset=utf-8"],
   "/trade.js": ["web/trade.js", "text/javascript; charset=utf-8"],
   "/unzip.js": ["web/unzip.js", "text/javascript; charset=utf-8"],
@@ -306,6 +313,13 @@ async function handle(r: Request): Promise<Response> {
       });
       return reply(200, stream, { "content-type": "text/event-stream" });
     }
+    if (path === "/api/shop") {
+      try {
+        return json(await shop.view(ledger.rates().toEx));
+      } catch (e) {
+        return json({ error: (e as Error).message }, 500);
+      }
+    }
     const f = Object.hasOwn(FILES, path) ? FILES[path] : null;
     if (!f) return reply(404, "Not found");
     // Artwork may be kept, or icons blink each time the page is redrawn.
@@ -326,6 +340,18 @@ async function handle(r: Request): Promise<Response> {
     push();
     refilter();
     return json({ ok: true });
+  }
+
+  if (r.method === "POST" && path === "/api/shop") {
+    if (origin !== ORIGIN) return reply(403, "Wrong origin");
+    try {
+      const c = JSON.parse(await readBody(r) ?? "");
+      const id = String(c?.id);
+      const ok = c?.do === "check" ? await shop.check(id, ledger.league) : c?.do === "done" ? await shop.setDone(id, c.value === true) : false;
+      return ok ? json(await shop.view(ledger.rates().toEx)) : json({ error: "Bad request" }, 400);
+    } catch {
+      return json({ error: "Bad request" }, 400);
+    }
   }
 
   if (r.method === "POST" && path === "/api/change") {
@@ -350,6 +376,7 @@ async function handle(r: Request): Promise<Response> {
       const item = ledger.item(String(c.id));
       ok = !!item && gear.wear(item, String(c.slot), ledger.build, stageNow());
     } else if (c?.do === "undo") ok = gear.undo();
+    else if (c?.do === "bare") ok = gear.bare();
     else if (c?.do === "totals") ok = gear.setTotals(c.value);
     else if (c?.do === "gem") gear.setGem(String(c.name).slice(0, 80), c.have === true);
     else if (c?.do === "filter") {
@@ -363,7 +390,7 @@ async function handle(r: Request): Promise<Response> {
       if (ok) ensureAll();
     } else ok = false;
     if (ok) push();
-    if (ok && ["wear", "undo", "totals", "filter", "sell", "stage", "no-build", "league"].includes(c.do)) refilter();
+    if (ok && ["wear", "bare", "undo", "totals", "filter", "sell", "stage", "no-build", "league"].includes(c.do)) refilter();
     return ok ? json({ ok }) : json({ error: "Bad request" }, 400);
   }
   return reply(404, "Not found");
