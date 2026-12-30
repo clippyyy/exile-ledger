@@ -62,6 +62,9 @@ export interface Appraisal {
   craftBase: boolean;
   /** S = sum of weight x roll / best roll, the same sum as for listings */
   score: number;
+  /** Set when nothing on the price list describes it (always for jewels, where the combination is
+   *  what sells): the item's own mods, to search for and compare by. May be empty. */
+  own?: Mod[];
 }
 
 const SKIP = new Set(["rune", "implicit", "enchant"]);
@@ -190,6 +193,24 @@ export function score(
   return s;
 }
 
+/** The mods to search a jewel by (all it can have), or a rare with no price mods (its best three). */
+function ownMods(item: Item): Mod[] {
+  const mods = item.mods.filter((m) => !SKIP.has(m.type) && modKey(m.ids).startsWith("stat_"));
+  const once = mods.filter((m, i) => mods.findIndex((x) => modKey(x.ids) === modKey(m.ids)) === i);
+  return item.category === "jewel" ? once.slice(0, 5) : once.sort((a, b) => (a.tier ?? 9) - (b.tier ?? 9)).slice(0, 3);
+}
+
+/** How much of the item's own mods a listing has: 1 for each at the same roll. */
+export const ownScore = (own: Mod[], lines: Line[]) =>
+  own.reduce((s, m) => {
+    const l = lines.find((x) => x.key === modKey(m.ids));
+    return s + (!l ? 0 : m.value && !m.low ? Math.min(1.25, Math.abs(l.value / m.value)) : 1);
+  }, 0);
+
+/** Two or more different resistances to search by. */
+const resistances = (item: Item) =>
+  item.mods.filter((m) => !SKIP.has(m.type) && RES_KEYS.includes(modKey(m.ids)) && (m.value ?? 0) > 0);
+
 /** Part 1's first look: which mods set the price, and a rough grade from the thresholds. */
 export function appraise(item: Item, table: ValueTable, pools: Pools, bases: Bases): Appraisal | null {
   const cls = classOf(table, item);
@@ -205,13 +226,15 @@ export function appraise(item: Item, table: ValueTable, pools: Pools, bases: Bas
     if (!pm) return;
     const fromPool = tierFromPool(key, mod.value, pool);
     const top = fromPool?.top ?? topRange(pm.top, TWO_HAND.test(item.category ?? ""));
-    let tier = mod.tier ?? fromPool?.tier ?? null, guessed: true | undefined;
+    // Half of a hybrid: its tier is the hybrid's, so +25 energy shield can say "tier 1". Rate the roll itself.
+    const half = mod.group !== undefined && item.mods.some((m) => m !== mod && m.group === mod.group && !SKIP.has(m.type) && modKey(m.ids) !== key);
+    let tier = (half ? null : mod.tier) ?? fromPool?.tier ?? null, guessed: true | undefined;
     if (tier === null && top) {
       // No tier from the game or the tables: near the best roll is tier 1, a little under is tier 2.
       tier = mod.value >= top[0] - 1e-9 ? 1 : mod.value >= top[0] * 0.85 ? 2 : 3;
       guessed = true;
     }
-    priced.push({ index, mod, pm, tier, ...(guessed ? { guessed } : {}), range: mod.range ?? fromPool?.range ?? null, top });
+    priced.push({ index, mod, pm, tier, ...(guessed ? { guessed } : {}), range: (half ? null : mod.range) ?? fromPool?.range ?? null, top });
   });
   const tops = priced.filter((p) => p.tier !== null && p.tier <= p.pm.min_tier)
     .sort((a, b) => b.pm.weight - a.pm.weight || (a.tier ?? 9) - (b.tier ?? 9));
@@ -251,7 +274,12 @@ export function appraise(item: Item, table: ValueTable, pools: Pools, bases: Bas
   if (craftBase) why.push(`open ${[open!.prefixes && `prefix${open!.prefixes > 1 ? "es" : ""}`, open!.suffixes && `suffix${open!.suffixes > 1 ? "es" : ""}`].filter(Boolean).join(" and ")} on item level ${item.itemLevel}`);
   if (craftBase && grade < 1) grade = 1;
   const lines = item.mods.filter((m) => !SKIP.has(m.type) && m.value !== null).map((m) => ({ key: modKey(m.ids), value: m.value! }));
+  // Without a price mod, physical DPS, a defence or resistances, the search would match every item of its kind.
+  const described = tops.length > 0 || (martial && pdps > 0) || resistances(item).length >= 2 ||
+    (!!item.category?.startsWith("armour.") && defence.ar + defence.ev + defence.es > 0);
+  const own = item.category === "jewel" || !described ? ownMods(item) : null;
   return {
+    ...(own ? { own } : {}),
     grade: grade as Appraisal["grade"],
     why,
     priced,
@@ -264,7 +292,7 @@ export function appraise(item: Item, table: ValueTable, pools: Pools, bases: Bas
     defence,
     open,
     craftBase,
-    score: score(cls, bestRolls(item, table, pool), lines, pdps, defence),
+    score: own ? ownScore(own, lines) : score(cls, bestRolls(item, table, pool), lines, pdps, defence),
   };
 }
 
@@ -279,6 +307,14 @@ export const STEPS = [
   "every base of its kind, a tier lower",
 ];
 
+/** The same for a search by the item's own mods. */
+const OWN_STEPS = [
+  "all of its mods at about your rolls",
+  "all of its mods at any roll of their tier",
+  "all but one of its mods",
+  "all but one of its mods, at lower rolls",
+];
+
 /** The lowest roll that still counts as the same: the bottom of its tier, or 10% of the tier's
  *  width below the roll, whichever is higher. A step looser allows the tier below. */
 export function minFor(p: Priced, looser: boolean): number {
@@ -289,7 +325,24 @@ export function minFor(p: Priced, looser: boolean): number {
   return Math.max(0, Math.floor(min * 10) / 10);
 }
 
+/** The strongest price mods one tier short of the cutoff, best first. They don't raise the grade, but
+ *  buyers still pay for them: +53 Spirit on a chest is tier 3, and leaving it out of the search
+ *  priced the chest as any chest with that much evasion. With no strong mod above the cutoff, a good
+ *  life roll counts too: it's what sells the item. */
+export const nearTops = (ap: Appraisal) =>
+  ap.priced.filter((p) => p.tier !== null && p.tier === p.pm.min_tier + 1 && p.pm.weight >= (ap.tops.some((t) => t.pm.weight >= 1.5) ? 2.5 : 2))
+    .sort((a, b) => b.pm.weight - a.pm.weight);
+
 const explicitId = (m: Mod) => `explicit.${modKey(m.ids)}`;
+
+/** One filter for one of the item's own mods. */
+function ownFilter(m: Mod, step: number) {
+  const id = explicitId(m), v = m.value;
+  if (v === null || v <= 0 || m.low) return { id };
+  const [lo, hi] = m.range ?? [v * 0.8, v];
+  const min = step === 0 ? Math.max(lo, v - 0.25 * (hi - lo)) : step < 3 ? Math.min(lo, v) : Math.min(lo, v) * 0.8;
+  return { id, value: { min: Math.floor(min * 10) / 10 } };
+}
 
 /** The search at loosening step 0 to 3. */
 export function buildQuery(item: Item, ap: Appraisal, step: number) {
@@ -297,7 +350,8 @@ export function buildQuery(item: Item, ap: Appraisal, step: number) {
   const stats: unknown[] = [];
   // The trade site refuses searches past a small budget when you're not logged in: five stat filters at most.
   let budget = 5;
-  const picks = ap.tops.filter((t) => !(ap.martial && PDPS_KEYS.has(t.pm.key) && t.pm.key !== "stat_210067635")).slice(0, 3);
+  const picks = [...ap.tops, ...nearTops(ap)]
+    .filter((t) => !(ap.martial && PDPS_KEYS.has(t.pm.key) && t.pm.key !== "stat_210067635")).slice(0, 3);
   if (step >= 1 && picks.length > 1) picks.pop();
   const and = picks.map((p) => ({ id: explicitId(p.mod), value: { min: minFor(p, looser) } }));
   budget -= and.length;
@@ -306,10 +360,15 @@ export function buildQuery(item: Item, ap: Appraisal, step: number) {
     else and.push({ id: "pseudo.pseudo_number_of_empty_suffix_mods", value: { min: 1 } });
     budget--;
   }
-  if (and.length) stats.push({ type: "and", filters: and });
+  if (ap.own) {
+    const filters = ap.own.map((m) => ownFilter(m, step));
+    if (step >= 2 && filters.length > 2) stats.push({ type: "count", value: { min: filters.length - 1 }, filters });
+    else stats.push({ type: "and", filters });
+    budget = 0;
+  } else if (and.length) stats.push({ type: "and", filters: and });
   // Resistances count as one: a ring with cold resistance is as good as one with fire.
   if (!item.category?.startsWith("weapon.") && budget >= 3) {
-    const res = item.mods.filter((m) => !SKIP.has(m.type) && RES_KEYS.includes(modKey(m.ids)) && (m.value ?? 0) > 0);
+    const res = resistances(item);
     if (res.length >= 2) {
       const low = Math.floor(Math.min(...res.map((m) => m.value!)) * (looser ? 0.75 : 0.85));
       stats.push({ type: "count", value: { min: res.length }, filters: RES_KEYS.map((id) => ({ id: `explicit.${id}`, value: { min: low } })) });
@@ -319,7 +378,7 @@ export function buildQuery(item: Item, ap: Appraisal, step: number) {
 
   const type: Record<string, unknown> = { category: { option: item.category }, rarity: { option: "rare" } };
   const ilvl = ILVL.find((l) => (item.itemLevel ?? 0) >= l);
-  if (ilvl) type.ilvl = { min: ilvl };
+  if (ilvl && item.category !== "jewel") type.ilvl = { min: ilvl };
   const filters: Record<string, unknown> = { type_filters: { filters: type } };
   const eq: Record<string, unknown> = {};
   if (ap.martial && ap.pdps > 0) eq.pdps = { min: Math.floor(ap.pdps * (step === 0 ? 0.92 : step < 3 ? 0.85 : 0.78)) };
@@ -539,6 +598,8 @@ export interface SellResult {
 
 /** Searches kept back for promising items, and for your own searches in the browser. */
 const RESERVE = 2, RESERVE_TRASH = 6, ENOUGH = 8, FETCH = 20;
+/** The trade site stops counting here: a search this broad says little about one item. */
+const MANY = 10_000;
 
 /** One check: up to three searches, loosening each time too few come back, then two fetches. */
 export async function check(
@@ -556,10 +617,17 @@ export async function check(
   if (item.unread?.length) {
     return { ...base, state: "done", n: 0, confidence: "Low", unread: item.unread, link: searchLink(league, buildQuery(item, ap, 0)) };
   }
+  // Never ask for "any rare of its kind": the cheapest of those say nothing about this one.
+  if (ap.own && !ap.own.length) {
+    return { ...base, state: "done", n: 0, confidence: "Low", link: searchLink(league, buildQuery(item, ap, 0)),
+      notes: ["None of its mods can be searched for, so there's no price to compare. Check by hand."] };
+  }
   const keep = ap.grade ? RESERVE : RESERVE_TRASH;
   const room = market.room(keep);
   let plan = Math.min(3, room.searches);
-  if (!ap.grade) plan = Math.min(plan, 1);
+  if (!ap.grade && !ap.own && !nearTops(ap).length) plan = Math.min(plan, 1);
+  // Once any roll will do, a few with every one of its mods say more than many that lack one.
+  const enough = () => ap.own && step >= 1 ? 3 : ENOUGH;
   if (plan < 1 || room.fetches < 2) {
     return { ...base, state: "busy", link: searchLink(league, buildQuery(item, ap, 0)), wait: Math.max(room.wait, 30),
       message: "The trade site's search limit is nearly used up" };
@@ -574,8 +642,9 @@ export async function check(
       const a = await market.search(league, body);
       searches.push({ step, total: a.total, complexity: a.complexity });
       if (!last || a.total > 0) last = { step, body, ...a };
-      if (a.total >= ENOUGH || step >= 3) break;
-      step = Math.min(3, step + (a.total < 3 && step <= 1 ? 2 : 1));
+      if (a.total >= enough() || step >= 3) break;
+      // The last search is the broadest one, so a handful of far better listings can't set the price.
+      step = !ap.own && searches.length === plan - 1 && plan === 3 ? 3 : Math.min(3, step + (!ap.own && a.total < 3 && step <= 1 ? 2 : 1));
     } catch (e) {
       error = (e as Error).message;
       searches.push({ step, total: 0, error });
@@ -587,7 +656,7 @@ export async function check(
   const link = searchLink(league, last?.body ?? buildQuery(item, ap, 0));
   if (!last) return { ...base, state: "error", link, searches, message: error || "The trade site didn't answer" };
   if (searches[0].total <= 2 && !searches[0].error) base.notes.push("Rare item: the market for this exact one is thin.");
-  const common = { ...base, link, searches, total: last.total, step: last.step, stepText: STEPS[last.step], rate: rates.div };
+  const common = { ...base, link, searches, total: last.total, step: last.step, stepText: (ap.own ? OWN_STEPS : STEPS)[last.step], rate: rates.div };
   if (!last.total) {
     return { ...common, state: "done", n: 0, confidence: "Low", band: undefined,
       notes: [...base.notes, "Nothing like it is listed, so there's no price to compare. Check by hand."] };
@@ -601,27 +670,45 @@ export async function check(
   }
   const listings = raw.map((r) => readListing(r, rates.toEx)).filter((l): l is Listing => l !== null);
   const { kept, dropped, fixers } = clean(listings, now);
-  const scoreOf = (l: Listing) => score(cls, best, l.lines, l.pdps, l.def);
+  const scoreOf = (l: Listing) => ap.own ? ownScore(ap.own, l.lines) : score(cls, best, l.lines, l.pdps, l.def);
   const est = estimate(kept, ap.score, scoreOf, now, last.step);
   if (!est) return { ...common, state: "done", n: 0, confidence: "Low", notes: [...base.notes, "None of the listings could be read. Check by hand."] };
   let { ex, low, high } = est;
-  const floor = baseFloor(ap);
-  if (floor > ex) {
-    base.notes.push("Worth it as a crafting base: top mods with room for more.");
+  // The floor is a guess. Once the search itself asked for the open affix, the listings already
+  // show what such bases sell for, so they win.
+  const pricedOpen = est.n >= 4 && JSON.stringify(last.body).includes("pseudo_number_of_empty_");
+  const floor = pricedOpen ? 0 : baseFloor(ap), guessed = floor > ex;
+  if (guessed) {
+    base.notes.push("Might be worth it as a crafting base: top mods with room for more. This price is a guess, not from listings.");
     ex = floor;
     low = Math.max(low, floor * 0.7);
     high = Math.max(high, floor * 1.5);
   }
-  const conf = confidence({ n: est.n, step: last.step, low, high, buyoutShare: est.buyoutShare, fixers });
-  if (conf === "Low") base.notes.push("Range only: check the listings by hand.");
+  let conf = confidence({ n: est.n, step: last.step, low, high, buyoutShare: est.buyoutShare, fixers });
+  if (guessed) conf = "Low";
+  if (ap.own && last.step >= 2) {
+    conf = "Low";
+    base.notes.push("Too few listings have all of its mods, so these lack one. Yours could be worth more.");
+  } else if (last.total >= MANY && conf === "High") {
+    conf = "Medium";
+    base.notes.push("Thousands match, so this is what the cheapest go for. Its other mods could make it worth more.");
+  }
+  // A few listings that disagree this much are asking prices, not a market.
+  // The same when every listing was read and they still run past ten times the cheapest.
+  const scattered = last.total <= FETCH && high > 10 * low;
+  if (scattered) conf = "Low";
+  const unsure = scattered || (conf === "Low" && est.n < ENOUGH && high > 4 * low);
+  if (unsure) base.notes.push(`Only ${est.n} like it ${est.n === 1 ? "is" : "are"} listed, asking anywhere from ${r1(low)} to ${r1(high)} ex, so there's no fair price to give. Check by hand.`);
+  else if (conf === "Low") base.notes.push("Range only: check the listings by hand.");
   if (fixers) base.notes.push("Someone is holding the price down with many cheap copies; those were left out.");
   const has = (l: Listing) =>
-    l.lines.filter((x) => cls.price_mods.some((p) => p.key === x.key)).map((x) => `${x.text}${x.tier ? ` (${x.tier})` : ""}`).join(", ");
+    l.lines.filter((x) => (ap.own ? ap.own.some((m) => modKey(m.ids) === x.key) : cls.price_mods.some((p) => p.key === x.key))).map((x) => `${x.text}${x.tier ? ` (${x.tier})` : ""}`).join(", ");
   const rows = [
     ...est.rows.map((r) => ({ ex: r.listing.ex, adjusted: r.adjusted, hours: (now - r.listing.at) / 3600_000, buyout: r.listing.buyout, has: has(r.listing),
       ...(r.close ? {} : { dropped: "much better than yours" }) })),
     ...dropped.map((d) => ({ ex: d.listing.ex, adjusted: d.listing.ex, hours: (now - d.listing.at) / 3600_000, buyout: d.listing.buyout, has: has(d.listing), dropped: d.why })),
   ].sort((a, b) => a.ex - b.ex).slice(0, FETCH);
+  if (unsure) return { ...common, notes: base.notes, state: "done", n: 0, confidence: conf, band: undefined, rows };
   return {
     ...common,
     notes: base.notes,

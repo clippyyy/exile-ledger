@@ -507,3 +507,207 @@ Deno.test("uniques: if the second search fails, the first answer still stands", 
   const r = await checkUnique(parse(VENTOR), ["x"], one.m, "Standard", rates, at);
   eq([r.state, r.n! > 0, r.ex! > 0], ["done", true, true]);
 });
+
+const JEWEL = `Item Class: Jewels
+Rarity: Rare
+Sol Essence
+Sapphire
+--------
+Item Level: 74
+--------
+{ Prefix Modifier "Chilling" (Tier: 1) — Damage, Elemental, Cold }
+10(8-12)% increased Cold Damage
+{ Prefix Modifier "Mystic" (Tier: 1) — Damage, Caster }
+10(8-12)% increased Spell Damage
+{ Suffix Modifier "of Shocking" (Tier: 1) — Elemental, Lightning, Ailment }
+12(12-18)% increased chance to Shock
+{ Suffix Modifier "of Energy" (Tier: 1) — Mana }
+12(8-12)% increased Mana Regeneration Rate
+`;
+const jewelKeys = ["stat_3291658075", "stat_2974417149", "stat_293638271", "stat_789117908"];
+
+Deno.test("regression: a jewel is searched by its own mods, not as any rare jewel (was 1 ex, High)", async () => {
+  const item = parse(JEWEL), ap = appraise(item, table, pools, bases)!;
+  const q = buildQuery(item, ap, 0);
+  // deno-lint-ignore no-explicit-any
+  const group = q.query.stats as any;
+  eq(group[0].filters.map((f: { id: string }) => f.id), jewelKeys.map((k) => `explicit.${k}`));
+  eq(group[0].type, "and");
+  // deno-lint-ignore no-explicit-any
+  eq((buildQuery(item, ap, 2).query.stats as any)[0].value, { min: 3 });
+  const listing = (ex: number, i: number) => ({
+    id: `${i}`,
+    listing: { indexed: new Date().toISOString(), account: { name: `a${i}` }, fee: 1, price: { amount: ex, currency: "exalted" } },
+    item: { ilvl: 70, explicitMods: jewelKeys.map((k) => ({ hash: `explicit.${k}`, description: "10% increased" })) },
+  });
+  const asked: number[] = [], totals = [3, 4]; // a few at its exact rolls can all be wild asks
+  const market: Market = {
+    room: () => ({ searches: 10, fetches: 10, wait: 0 }),
+    search: () => {
+      const total = totals[asked.length];
+      asked.push(total);
+      return Promise.resolve({ id: "x", total, result: ["1", "2", "3", "4"].slice(0, total) } as SearchAnswer);
+    },
+    fetch: (ids) => Promise.resolve(ids.map((id) => listing([4, 5, 11, 12][Number(id) - 1], Number(id)))),
+  };
+  const r = await check(item, ap, table.jewel, bestRolls(item, table, undefined), market, "L", { div: 300, toEx: () => 1 });
+  eq(asked, [3, 4]); // any roll of the same mods before giving one up
+  ok(r.ex! >= 3.5 && r.ex! <= 6, `price ${r.ex}`);
+  eq(r.stepText, "all of its mods at any roll of their tier");
+});
+
+Deno.test("no rare is ever priced by a search without filters", () => {
+  const amulet = parse(`Item Class: Amulets
+Rarity: Rare
+Oblivion Rosary
+Azure Amulet
+--------
+Item Level: 60
+--------
++31 to maximum Life
+2.8 Life Regeneration per second
+`);
+  for (const item of [amulet, parse(JEWEL)]) {
+    const ap = appraise(item, table, pools, bases)!;
+    // deno-lint-ignore no-explicit-any
+    for (const step of [0, 1, 2, 3]) ok((buildQuery(item, ap, step).query.stats as any)[0].filters.length > 0, `${item.name} step ${step}`);
+  }
+});
+
+Deno.test("regression: tier 3 Spirit on a chest is searched for (was priced as any chest with its evasion)", () => {
+  const item = parse(`Item Class: Body Armours
+Rarity: Rare
+Hypnotic Ward
+Rambler Jacket
+--------
+Evasion Rating: 349 (augmented)
+Energy Shield: 111 (augmented)
+--------
+Requires: Level 70, 67 Dex, 67 Int
+--------
+Item Level: 74
+--------
++101 to Evasion Rating
++35 to maximum Energy Shield
++53 to Spirit
++9% to Fire Resistance
+65 to 134 Physical Thorns damage
+`);
+  const ap = appraise(item, table, pools, bases)!;
+  const spirit = stat(buildQuery(item, ap, 0), "explicit.stat_2704225257");
+  ok(spirit?.value.min > 50 && spirit.value.min <= 53, `Spirit filter: ${JSON.stringify(spirit)}`);
+});
+
+const NAILS = `Item Class: Gloves
+Rarity: Rare
+Cataclysm Nails
+Furtive Wraps
+--------
+Quality: +19% (augmented)
+Evasion Rating: 289 (augmented)
+Energy Shield: 94 (augmented)
+--------
+Requires: Level 59, 37 Dex, 37 Int
+--------
+Item Level: 76
+--------
+{ Prefix Modifier "Cherub's" (Tier: 1) — Defences }
++74(65-78) to Evasion Rating
++25(22-25) to maximum Energy Shield
+{ Prefix Modifier "Ephemeral" (Tier: 3) — Defences }
+71(68-79)% increased Evasion and Energy Shield
+{ Prefix Modifier "Rotund" (Tier: 3) — Life }
++106(100-119) to maximum Life
+{ Suffix Modifier "of the Prodigy" (Tier: 1) — Attribute }
++33(31-33) to Intelligence
+--------
+Corrupted
+`;
+
+Deno.test("regression: half a hybrid isn't a top mod, and a good life roll is searched for (gloves said 196 ex)", async () => {
+  const item = parse(NAILS), ap = appraise(item, table, pools, bases)!;
+  eq(ap.tops.map((t) => t.mod.text), []);
+  const q = buildQuery(item, ap, 0);
+  ok(!JSON.stringify(q).includes("stat_4052037485"), "flat energy shield is already in the defences");
+  ok(stat(q, "explicit.stat_3299347043")?.value.min >= 100, "life is searched for");
+  // Few at first: the third and last search is the broadest.
+  const { m, asked } = market([3, 3, 40]);
+  const r = await check(item, ap, table["armour.gloves"], bestRolls(item, table, poolFor(item, pools, bases)), m, "L", rates, at);
+  eq([asked.length, r.searches!.map((s) => s.step)], [3, [0, 1, 3]]);
+});
+
+Deno.test("regression: a few listings that disagree wildly give no price", async () => {
+  const item = parse(NAILS), ap = appraise(item, table, pools, bases)!;
+  const asks = [98.1, 367.5, 1102.4, 7349.5, 9186.9];
+  const few: Market = {
+    room: () => ({ searches: 10, fetches: 10, wait: 0 }),
+    search: () => Promise.resolve({ id: "x", total: 5, result: asks.map((_, i) => `${i}`) } as SearchAnswer),
+    fetch: (ids) => Promise.resolve(ids.map((id) => ({
+      id, item: { ilvl: 80, explicitMods: [] },
+      listing: { indexed: new Date(at - 3600_000).toISOString(), account: { name: id }, fee: 1, price: { amount: asks[Number(id)], currency: "exalted" } },
+    }))),
+  };
+  const r = await check(item, ap, table["armour.gloves"], bestRolls(item, table, poolFor(item, pools, bases)), few, "L", { div: 367, toEx: () => 1 }, at);
+  eq([r.state, r.ex, r.band, r.n, r.rows!.length], ["done", undefined, undefined, 0, 5]);
+  ok(r.notes.some((n) => /no fair price/.test(n)), r.notes.join());
+});
+
+const GYRE = `Item Class: Rings
+Rarity: Rare
+Sol Gyre
+Topaz Ring
+--------
+Requires: Level 43
+--------
+Item Level: 81
+--------
+{ Implicit Modifier — Elemental, Lightning, Resistance }
++27(20-30)% to Lightning Resistance
+--------
+{ Prefix Modifier "Virile" (Tier: 1) — Life }
++130(120-139) to maximum Life
+{ Suffix Modifier "of Radiance" (Tier: 1) — Mana }
+22(18-22)% increased Mana Regeneration Rate
+15% increased Light Radius
+{ Suffix Modifier "of the Walrus" (Tier: 4) — Elemental, Cold, Resistance }
++27(26-30)% to Cold Resistance
+{ Suffix Modifier "of Sortilege" (Tier: 2) — Caster, Speed }
+18(17-18)% increased Cast Speed
+`;
+
+Deno.test("regression: plenty of open-affix listings beat the crafting-base guess (ring said 10 ex, High, from asks of 1 to 5)", async () => {
+  const item = parse(GYRE), ap = appraise(item, table, pools, bases)!;
+  ok(ap.craftBase, "an open prefix beside top mods");
+  const asks = [1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 5];
+  const market = (n: number): Market => ({
+    room: () => ({ searches: 10, fetches: 10, wait: 0 }),
+    search: () => Promise.resolve({ id: "x", total: n, result: asks.slice(0, n).map((_, i) => `${i}`) } as SearchAnswer),
+    fetch: (ids) => Promise.resolve(ids.map((id) => ({
+      id, item: { ilvl: 81, explicitMods: [{ description: "+131 to maximum Life", hash: "stat.explicit.stat_3299347043" }, { description: "18% increased Cast Speed", hash: "stat.explicit.stat_2891184298" }] },
+      listing: { indexed: new Date(at - 20 * 3600_000).toISOString(), account: { name: id }, fee: 1, price: { amount: asks[Number(id)], currency: "exalted" } },
+    }))),
+  });
+  const run = (n: number) => check(item, ap, table["accessory.ring"], bestRolls(item, table, poolFor(item, pools, bases)), market(n), "L", rates, at);
+  const r = await run(1278);
+  ok(r.ex! <= 2, `${r.ex} ex`);
+  eq(r.band, "quiet");
+  ok(!r.notes.some((n) => /crafting base/.test(n)), r.notes.join());
+  // Too few to go by: the guess may stand, but never with confidence.
+  const thin = await run(3);
+  ok(thin.confidence === "Low", `${thin.confidence}`);
+});
+
+Deno.test("regression: a whole market from 1 to 379 ex gives no price (a jewel said 1 ex, Medium)", async () => {
+  const item = parse(NAILS), ap = appraise(item, table, pools, bases)!;
+  const asks = [1, 2, 27.1, 27.1, 108.3, 135.3, 351.9, 379];
+  const m: Market = {
+    room: () => ({ searches: 10, fetches: 10, wait: 0 }),
+    search: () => Promise.resolve({ id: "x", total: 8, result: asks.map((_, i) => `${i}`) } as SearchAnswer),
+    fetch: (ids) => Promise.resolve(ids.map((id) => ({
+      id, item: { ilvl: 80, explicitMods: [] },
+      listing: { indexed: new Date(at - 3600_000).toISOString(), account: { name: id }, fee: 1, price: { amount: asks[Number(id)], currency: "exalted" } },
+    }))),
+  };
+  const r = await check(item, ap, table["armour.gloves"], bestRolls(item, table, poolFor(item, pools, bases)), m, "L", { div: 352, toEx: () => 1 }, at);
+  eq([r.state, r.ex, r.band, r.confidence], ["done", undefined, undefined, "Low"]);
+});
